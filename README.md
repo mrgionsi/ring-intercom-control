@@ -117,6 +117,7 @@ The project supports containerized deployment for both backend and frontend.
 - Backend image: `backend/Dockerfile`
 - Frontend image: `frontend/Dockerfile`
 - Compose stack: `docker-compose/docker-compose.yml`
+- Optional HTTPS override: `docker-compose/docker-compose.https.yml`
 - Env template: `docker-compose/.env.example`
 
 ### Frontend Container (Standalone)
@@ -197,6 +198,91 @@ Container logs are written to stdout/stderr, so they are visible with:
 docker logs ring-intercom-backend
 docker logs ring-intercom-frontend
 ```
+
+### HTTPS without a reverse proxy
+
+Traefik (or any other reverse proxy) is not required for HTTPS. The frontend
+container can terminate TLS itself. HTTPS is opt-in: without the variables
+below the container serves plain HTTP on port `5173`, exactly as before.
+
+When HTTPS is enabled the container serves:
+
+- HTTPS on `HTTPS_PORT` (default `8443`; map it to `443` on the host);
+- plain HTTP on `PORT` (default `5173`), either as before or, with
+  `SSL_REDIRECT_HTTP=true`, as a redirect to HTTPS. Requests from inside the
+  container (the Docker health check) are never redirected.
+
+The `/api/*` proxy to the backend works the same over HTTPS, and the frontend
+adds `X-Forwarded-Proto: https` so the backend can set secure session cookies.
+Set `TRUST_PROXY=1` on the backend so it trusts that header, and set
+`CLIENT_ORIGIN` to the HTTPS URL, for example `https://192.168.1.50`.
+
+#### Quick start: self-signed certificate (Docker Compose)
+
+`docker-compose/docker-compose.https.yml` turns HTTPS on for the standard
+stack. It generates a self-signed certificate on first start and keeps it in
+the `ring-intercom-certs` volume, so it stays the same across restarts:
+
+```bash
+cd docker-compose
+docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+```
+
+Then open `https://<host>/` and accept the browser warning once (or import
+`/certs/cert.pem` from the volume into your devices' trust store). List the
+names and IPs you use to reach the app in `SSL_SELF_SIGNED_HOSTS`, for example
+`SSL_SELF_SIGNED_HOSTS=localhost,127.0.0.1,192.168.1.50,intercom.lan` in
+`.env`; delete the volume to regenerate the certificate after changing it.
+
+#### Using your own certificate
+
+Create a self-signed certificate with one openssl command (or use one from
+your own CA or Let's Encrypt):
+
+```bash
+mkdir -p certs && openssl req -x509 -newkey rsa:2048 -nodes -days 825 -keyout certs/key.pem -out certs/cert.pem -subj "/CN=intercom.lan" -addext "subjectAltName=DNS:intercom.lan,DNS:localhost,IP:192.168.1.50"
+```
+
+The container runs as uid `65532`, so make sure it can read both files
+(`chmod 644 certs/*.pem`, or `chown 65532 certs/key.pem`). Mount them and point
+the container at them:
+
+```yaml
+services:
+  frontend:
+    environment:
+      SSL_CERT_PATH: /certs/cert.pem
+      SSL_KEY_PATH: /certs/key.pem
+      SSL_REDIRECT_HTTP: "true"
+    ports:
+      - "5173:5173"
+      - "443:8443"
+    volumes:
+      - ./certs:/certs:ro
+```
+
+Or with `docker run`:
+
+```bash
+docker run --rm -p 5173:5173 -p 443:8443 -v "$PWD/certs:/certs:ro" -e SSL_CERT_PATH=/certs/cert.pem -e SSL_KEY_PATH=/certs/key.pem -e BACKEND_URL=http://host.docker.internal:3001 ghcr.io/mrgionsi/ring-intercom-control-frontend:latest
+```
+
+#### HTTPS variables (frontend container)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SSL_CERT_PATH` | `/certs/cert.pem` | PEM certificate (chain). Setting it enables HTTPS. |
+| `SSL_KEY_PATH` | `/certs/key.pem` | PEM private key. Setting it enables HTTPS. |
+| `ENABLE_SSL` | `false` | Enable HTTPS with the default paths above. |
+| `SSL_SELF_SIGNED` | `false` | If the files are missing, generate a self-signed certificate and save it there. Enables HTTPS. |
+| `SSL_SELF_SIGNED_HOSTS` | `localhost,127.0.0.1` | Comma-separated DNS names and IPs for the generated certificate. |
+| `HTTPS_PORT` | `8443` | Port the HTTPS server listens on inside the container. |
+| `SSL_REDIRECT_HTTP` | `false` | Redirect HTTP on `PORT` to HTTPS. |
+| `HTTPS_REDIRECT_PORT` | `443` | Host port used in the redirect URL (the published HTTPS port). |
+
+If HTTPS is enabled but the files are missing and `SSL_SELF_SIGNED` is not
+set, the container exits with an error instead of silently falling back to
+HTTP.
 
 ### Portainer + Traefik
 

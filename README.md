@@ -218,7 +218,7 @@ settings) in one transaction, keeps row ids, and refuses to run if Postgres
 already has data (add `--replace` to overwrite it). The SQLite file is only
 read, so you can switch back by setting `DB_CLIENT=sqlite`. Users have to log
 in again after the switch. Details:
-[environment docs](https://mrgionsi.github.io/ring-intercom-control/docs/environment#database).
+[Database docs](https://mrgionsi.github.io/ring-intercom-control/docs/database).
 
 Stop:
 
@@ -387,7 +387,7 @@ Portainer notes:
 - SQLite is the default. For Postgres, uncomment the `postgres` service (and
   its `depends_on` and volume) in the stack file and set `DB_CLIENT=postgres`
   and `POSTGRES_PASSWORD`; or set `DATABASE_URL` for an external server. See
-  [Postgres in Portainer](https://mrgionsi.github.io/ring-intercom-control/docs/deployment#postgres-in-portainer).
+  [Database: With Portainer](https://mrgionsi.github.io/ring-intercom-control/docs/database#with-portainer).
 
 ## Validation and QA
 

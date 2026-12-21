@@ -48,25 +48,10 @@ Notes:
 
 ### Using Postgres
 
-SQLite is the default. To store data in the bundled Postgres service, add to
-`.env`:
-
-```env
-DB_CLIENT=postgres
-COMPOSE_PROFILES=postgres
-POSTGRES_PASSWORD=replace-with-random-password
-```
-
-and run `docker compose up -d`. To move an existing SQLite install, copy its
-data once Postgres is up:
-
-```bash
-docker compose exec backend /nodejs/bin/node dist/scripts/migrate-sqlite-to-postgres.js
-docker compose restart backend
-```
-
-See [Database](./environment#database) for external servers and migration
-details. For Portainer, see [Postgres in Portainer](#postgres-in-portainer).
+SQLite is the default. To use the bundled Postgres service, add
+`DB_CLIENT=postgres`, `COMPOSE_PROFILES=postgres` and `POSTGRES_PASSWORD` to
+`.env` and run `docker compose up -d`. See [Database](./database) for the full
+setup, external servers, and moving an existing SQLite install with its data.
 
 ## Deploy via Portainer
 
@@ -95,22 +80,13 @@ Notes:
 
 ### Postgres in Portainer
 
-The stack uses SQLite by default. `docker-compose.portainer.yml` contains a
-commented-out `postgres` service (internal `ring-intercom` network only, no
-published ports). To enable it:
+The stack uses SQLite by default and contains a commented-out `postgres`
+service. Uncomment it (with the backend's `depends_on` and the
+`ring-intercom-postgres` volume), set `DB_CLIENT=postgres` and
+`POSTGRES_PASSWORD` in the stack environment, and update the stack. See
+[Database: With Portainer](./database#with-portainer), including how to copy
+existing data.
 
-1. Uncomment the `postgres` service, the backend's `depends_on` block and the
-   `ring-intercom-postgres` volume.
-2. In the stack environment, set `DB_CLIENT=postgres` and `POSTGRES_PASSWORD`
-   (letters and digits, or URL-encoded). `POSTGRES_USER` and `POSTGRES_DB`
-   default to `ring` / `ring_intercom`.
-3. Update the stack. To keep existing data, open the backend container's
-   console in Portainer (or use `docker exec`) before anyone logs in, run
-   `/nodejs/bin/node dist/scripts/migrate-sqlite-to-postgres.js`, then restart
-   the backend container.
-
-To use an external Postgres server instead, leave the service commented out
-and set `DB_CLIENT=postgres` and `DATABASE_URL`.
 - Keep `CLIENT_ORIGIN` set to the frontend URL seen by the browser.
 - Keep `BACKEND_URL` in the frontend container pointed at the internal Docker
   service, usually `http://backend:3001`.
@@ -272,7 +248,8 @@ HTTP.
   frontend container's built-in HTTPS (see above)
 - Set `CLIENT_ORIGIN` to real public frontend origin
 - Protect secrets via secret manager
-- Back up the SQLite volume (or the Postgres database) regularly
+- Back up the database regularly, and keep `MASTER_KEY` with the backups (see
+  [Database: Backups](./database#backups))
 - Monitor logs and failed auth attempts
 
 ## Logs

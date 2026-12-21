@@ -6,6 +6,7 @@ const sidebars: SidebarsConfig = {
     'architecture',
     'deployment',
     'environment',
+    'database',
     'guest-instructions',
     {
       type: 'category',

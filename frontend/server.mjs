@@ -1,7 +1,9 @@
 import { createServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import { readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
+import { isTruthy, loadTlsOptions } from './tls.mjs';
 
 const port = Number(process.env.PORT || 5173);
 const distDir = normalize(join(process.cwd(), 'dist'));
@@ -10,6 +12,10 @@ const assetsDir = normalize(join(distDir, 'assets'));
 const backendUrl = (process.env.BACKEND_URL || '').replace(/\/+$/, '');
 const proxyTimeoutMs = Number(process.env.PROXY_TIMEOUT_MS || 15000);
 const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES || 1_048_576);
+const httpsPort = Number(process.env.HTTPS_PORT || 8443);
+const redirectHttp = isTruthy(process.env.SSL_REDIRECT_HTTP);
+// Port the browser uses for HTTPS (the host side of the port mapping).
+const httpsRedirectPort = Number(process.env.HTTPS_REDIRECT_PORT || 443);
 const hopByHopHeaders = new Set([
   'connection',
   'keep-alive',
@@ -59,6 +65,11 @@ async function proxyApi(req, res) {
     if (lower === 'host') continue;
     if (hopByHopHeaders.has(lower)) continue;
     headers.set(key, Array.isArray(value) ? value.join(',') : value);
+  }
+  if (req.socket.encrypted) {
+    // TLS ends here, so tell the backend the original request was HTTPS
+    // (used for secure session cookies when TRUST_PROXY is set).
+    headers.set('x-forwarded-proto', 'https');
   }
 
   let body;
@@ -214,7 +225,7 @@ async function handleStatic(req, res) {
   }
 }
 
-const server = createServer((req, res) => {
+function handleRequest(req, res) {
   handleStatic(req, res).catch((error) => {
     console.error('Frontend server error', error);
     if (!res.headersSent) {
@@ -228,16 +239,52 @@ const server = createServer((req, res) => {
     }
     console.error('Headers were already sent for failed request');
   });
-});
+}
 
-server.listen(port, () => {
-  console.log(`Frontend listening on http://localhost:${port}`);
+function isLoopback(address = '') {
+  return address === '::1' || address.startsWith('127.') || address.startsWith('::ffff:127.');
+}
+
+function redirectToHttps(req, res) {
+  // Health checks from inside the container keep working over plain HTTP.
+  if (isLoopback(req.socket.remoteAddress) || (req.url || '').startsWith('/health')) {
+    handleRequest(req, res);
+    return;
+  }
+  const hostname = (req.headers.host || 'localhost').replace(/:\d+$/, '');
+  const portSuffix = httpsRedirectPort === 443 ? '' : `:${httpsRedirectPort}`;
+  res.writeHead(308, { location: `https://${hostname}${portSuffix}${req.url || '/'}` });
+  res.end();
+}
+
+const tlsOptions = loadTlsOptions();
+const servers = [];
+
+const httpServer = createServer(tlsOptions && redirectHttp ? redirectToHttps : handleRequest);
+httpServer.listen(port, () => {
+  const mode = tlsOptions && redirectHttp ? ' (redirecting to HTTPS)' : '';
+  console.log(`Frontend listening on http://localhost:${port}${mode}`);
 });
+servers.push(httpServer);
+
+if (tlsOptions) {
+  const httpsServer = createHttpsServer(tlsOptions, handleRequest);
+  httpsServer.listen(httpsPort, () => {
+    console.log(`Frontend listening on https://localhost:${httpsPort}`);
+  });
+  servers.push(httpsServer);
+}
 
 process.on('SIGTERM', () => {
   const forceExit = setTimeout(() => process.exit(1), 5000);
-  server.close(() => {
-    clearTimeout(forceExit);
-    process.exit(0);
-  });
+  let open = servers.length;
+  for (const server of servers) {
+    server.close(() => {
+      open -= 1;
+      if (open === 0) {
+        clearTimeout(forceExit);
+        process.exit(0);
+      }
+    });
+  }
 });

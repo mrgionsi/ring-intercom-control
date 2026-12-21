@@ -1,0 +1,39 @@
+# Optional HTTPS for the frontend container, without Traefik.
+#
+# Use it on top of the main stack:
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+#
+# With the defaults below the frontend generates a self-signed certificate on
+# first start and keeps it in the `ring-intercom-certs` volume. To use your own
+# certificate instead, replace the volume with a bind mount of a folder that
+# holds cert.pem and key.pem (readable by uid 65532) and set
+# SSL_SELF_SIGNED=false, for example:
+#   volumes:
+#     - ./certs:/certs:ro
+services:
+  backend:
+    environment:
+      # The frontend tells the backend the request came in over HTTPS
+      # (X-Forwarded-Proto), which it only trusts with TRUST_PROXY=1.
+      # Also set CLIENT_ORIGIN in .env to the HTTPS URL, e.g. https://192.168.1.50
+      TRUST_PROXY: 1
+
+  frontend:
+    environment:
+      HTTPS_PORT: 8443
+      SSL_CERT_PATH: /certs/cert.pem
+      SSL_KEY_PATH: /certs/key.pem
+      SSL_SELF_SIGNED: ${SSL_SELF_SIGNED:-true}
+      # Names and IPs the self-signed certificate is valid for (comma-separated).
+      SSL_SELF_SIGNED_HOSTS: ${SSL_SELF_SIGNED_HOSTS:-localhost,127.0.0.1}
+      # Redirect plain HTTP to HTTPS (health checks from inside the container
+      # still get plain HTTP).
+      SSL_REDIRECT_HTTP: ${SSL_REDIRECT_HTTP:-true}
+      HTTPS_REDIRECT_PORT: ${FRONTEND_HTTPS_PORT:-443}
+    ports:
+      - "${FRONTEND_HTTPS_PORT:-443}:8443"
+    volumes:
+      - ring-intercom-certs:/certs
+
+volumes:
+  ring-intercom-certs:

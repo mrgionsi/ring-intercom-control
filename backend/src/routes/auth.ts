@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { config } from '../config.js';
+import { logger } from '../logger.js';
 import {
   clearLoginFailures,
   createAdminUserIfMissing,
@@ -42,6 +43,7 @@ router.post('/login', async (req, res) => {
         ip: req.ip,
         userAgent: req.headers['user-agent'] ?? null
       });
+      logger.warn(`Login rejected for locked account ${JSON.stringify(String(username))} from ${req.ip}`);
       return res.status(423).json({
         error: 'Account locked. Try again later.',
         lockedUntil: attempt.locked_until
@@ -64,6 +66,7 @@ router.post('/login', async (req, res) => {
         ip: req.ip,
         userAgent: req.headers['user-agent'] ?? null
       });
+      logger.warn(`Failed login for ${JSON.stringify(String(username))} from ${req.ip}`);
       return res.status(401).json({ error: 'Invalid credentials' });
     }
     const admin = await createAdminUserIfMissing(username);
@@ -74,6 +77,7 @@ router.post('/login', async (req, res) => {
         ip: req.ip,
         userAgent: req.headers['user-agent'] ?? null
       });
+      logger.warn(`Login rejected for disabled user ${JSON.stringify(String(username))}`);
       return res.status(403).json({ error: 'User is disabled' });
     }
     await clearLoginFailures(username);
@@ -90,6 +94,7 @@ router.post('/login', async (req, res) => {
       ip: req.ip,
       userAgent: req.headers['user-agent'] ?? null
     });
+    logger.info(`Admin "${admin.username}" logged in from ${req.ip}`);
     return res.json({ ok: true, username: admin.username, role: 'admin' });
   }
 
@@ -107,6 +112,7 @@ router.post('/login', async (req, res) => {
       ip: req.ip,
       userAgent: req.headers['user-agent'] ?? null
     });
+    logger.warn(`Failed login for ${JSON.stringify(String(username))} from ${req.ip}`);
     return res.status(401).json({ error: 'Invalid credentials' });
   }
   if (user.disabled) {
@@ -116,6 +122,7 @@ router.post('/login', async (req, res) => {
       ip: req.ip,
       userAgent: req.headers['user-agent'] ?? null
     });
+    logger.warn(`Login rejected for disabled user ${JSON.stringify(String(username))}`);
     return res.status(403).json({ error: 'User is disabled' });
   }
   const valid = await bcrypt.compare(password, user.password_hash);
@@ -132,6 +139,7 @@ router.post('/login', async (req, res) => {
       ip: req.ip,
       userAgent: req.headers['user-agent'] ?? null
     });
+    logger.warn(`Failed login for ${JSON.stringify(String(username))} from ${req.ip}`);
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 
@@ -150,6 +158,7 @@ router.post('/login', async (req, res) => {
     userAgent: req.headers['user-agent'] ?? null
   });
 
+  logger.info(`User "${user.username}" logged in from ${req.ip}`);
   return res.json({ ok: true, username: user.username, role: 'user' });
 });
 
@@ -160,7 +169,13 @@ router.post('/login', async (req, res) => {
  * @success 200 { ok: true }
  */
 router.post('/logout', (req, res) => {
-  req.session.destroy(() => {
+  const username = req.session.auth?.username;
+  req.session.destroy((err) => {
+    if (err) {
+      logger.error('Failed to destroy session on logout', err);
+    } else {
+      logger.debug(`Session destroyed for "${username ?? 'anonymous'}"`);
+    }
     res.json({ ok: true });
   });
 });

@@ -43,7 +43,7 @@ These variables are read by `docker-compose/docker-compose.yml`.
 - `COMPOSE_PROFILES`
   - Set to `postgres` to start the bundled `postgres` service
 - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
-  - Credentials of the bundled `postgres` service; `POSTGRES_PASSWORD` is
+  - Credentials of the bundled `postgres` service (see [Database](./database)); `POSTGRES_PASSWORD` is
     required with the `postgres` profile, the others default to `ring` /
     `ring_intercom`. Use letters and digits in the password (or URL-encode it),
     because it is placed in the connection URL
@@ -103,81 +103,14 @@ Backend process variables and defaults:
 
 ## Database
 
-The backend supports two databases, chosen with `DB_CLIENT`. In both cases the
-schema is created (or upgraded) automatically on startup.
+`DB_CLIENT` selects SQLite (default) or Postgres:
 
-### SQLite (default)
+- SQLite uses `DB_PATH` and `SESSION_DB_FILE`.
+- Postgres uses `DATABASE_URL`, or the `PG*` variables when it is empty.
 
-- `DB_CLIENT=sqlite` or unset.
-- Data is stored in the file at `DB_PATH`; sessions in `SESSION_DB_FILE`, next
-  to it. In Docker, mount `/data` as a volume.
-- Existing SQLite files keep working as before, including databases created by
-  older releases (missing tables and columns are added on startup).
-
-### Postgres
-
-- `DB_CLIENT=postgres`
-- `DATABASE_URL`, for example
-  `postgres://ring:password@db.example.lan:5432/ring_intercom`. Append
-  `?sslmode=require` when the server requires TLS.
-- Instead of `DATABASE_URL` you can use `PGHOST`, `PGPORT`, `PGUSER`,
-  `PGPASSWORD` and `PGDATABASE`.
-- The database must exist and the user needs permission to create tables in
-  its default schema. Sessions are stored in the same database, in a table
-  named `session`. `DB_PATH` and `SESSION_DB_FILE` are ignored.
-- The backend exits at startup if it cannot connect.
-
-### Postgres with Docker Compose
-
-`docker-compose/docker-compose.yml` includes a `postgres` service
-(`postgres:17-alpine`, data on the `ring-intercom-postgres` volume) that only
-starts with the `postgres` profile. In `docker-compose/.env`:
-
-```env
-DB_CLIENT=postgres
-COMPOSE_PROFILES=postgres
-POSTGRES_PASSWORD=replace-with-random-password
-```
-
-Then `docker compose up -d`. The backend waits for Postgres to be healthy and
-connects to it through the default `DATABASE_URL`. For an external server, set
-`DB_CLIENT=postgres` and `DATABASE_URL` and leave `COMPOSE_PROFILES` unset.
-
-### Copying existing SQLite data to Postgres
-
-The backend includes a one-off command that copies all data from the SQLite
-file into Postgres:
-
-- every app table (settings, users, Ring accounts and tokens, guest links and
-  templates, unlock events, login attempts and audit, device health history);
-- row ids are kept, and Postgres id sequences are moved past them;
-- one transaction: if anything fails, no data is written;
-- the SQLite file is opened read-only and never changed;
-- it refuses to run if the Postgres tables already contain data, unless you
-  pass `--replace`, which deletes that data first;
-- login sessions are not copied, so users log in again.
-
-With Docker Compose, after switching `.env` to Postgres as above:
-
-```bash
-cd docker-compose
-docker compose up -d
-docker compose exec backend /nodejs/bin/node dist/scripts/migrate-sqlite-to-postgres.js
-docker compose restart backend
-```
-
-Run it before anyone logs in to the Postgres-backed app; otherwise add
-`--replace`. By default it reads `DB_PATH` and writes to `DATABASE_URL`;
-override with `--from <file>` and `--to <url>`.
-
-Outside Docker, from `backend/` with the usual `.env`:
-
-```bash
-npm run migrate:sqlite-to-postgres -- --from ./data.db --to postgres://user:pass@host:5432/db
-```
-
-To go back to SQLite, set `DB_CLIENT=sqlite` (and remove
-`COMPOSE_PROFILES=postgres`). Changes made while on Postgres are not copied back.
+Setup for Docker Compose, Portainer and external servers, moving existing data
+from SQLite to Postgres, backups and troubleshooting are on the
+[Database](./database) page.
 
 ## Frontend browser app (`frontend/src/api.ts`)
 

@@ -17,7 +17,24 @@ concurrency:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
+    # Postgres for the Postgres variants of the backend tests (TEST_DATABASE_URL).
+    # Tests also run on SQLite in the same job.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ring_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ring_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/ring_test
       SESSION_SECRET: ci-session-secret
       MASTER_KEY: ${{ secrets.MASTER_KEY || '7sQb2MQ4mL/QBjxJgRLZ2TLGnciP9f4pBf3MQXybP5Q=' }}
       ADMIN_USERNAME: admin

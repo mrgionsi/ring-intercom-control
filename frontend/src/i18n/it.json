@@ -138,6 +138,7 @@
   },
   "guest": {
     "title": "Accesso Ospiti",
+    "instructions": "Istruzioni per il check-in",
     "welcome": "Benvenuto! Usa il pulsante per sbloccare.",
     "starts": "Valido da",
     "expires": "Scade",
@@ -245,5 +246,40 @@
   },
   "adminUsers": {
     "rows": "Righe"
+  },
+  "guest_instructions": {
+    "title": "Istruzioni pagina ospite",
+    "hint": "Istruzioni per il check-in mostrate in ogni pagina ospite subito sotto la scelta della lingua: indicazioni, foto del portone, piano, Wi-Fi… Scrivi un testo per ogni lingua.",
+    "lang_default": "Altre lingue",
+    "default_note": "Mostrato agli ospiti la cui lingua non ha un testo proprio.",
+    "toolbar": "Formattazione",
+    "heading": "Titolo",
+    "subheading": "Sottotitolo",
+    "paragraph": "Testo normale",
+    "bold": "Grassetto",
+    "italic": "Corsivo",
+    "bullets": "Elenco puntato",
+    "numbers": "Elenco numerato",
+    "link": "Inserisci link",
+    "unlink": "Rimuovi link",
+    "image": "Inserisci immagine",
+    "undo": "Annulla",
+    "redo": "Ripeti",
+    "link_prompt": "Indirizzo del link (pagina web, email o numero di telefono):",
+    "link_invalid": "Usa un indirizzo web, un'email o un numero di telefono.",
+    "image_alt_prompt": "Breve descrizione dell'immagine (facoltativa, letta dagli screen reader):",
+    "placeholder": "Scrivi le istruzioni per il check-in dei tuoi ospiti…",
+    "has_content": "Istruzioni presenti",
+    "save": "Salva",
+    "saving": "Salvataggio…",
+    "saved": "Istruzioni salvate.",
+    "save_failed": "Impossibile salvare le istruzioni.",
+    "discard": "Annulla modifiche",
+    "clear": "Elimina",
+    "clear_confirm": "Eliminare le istruzioni per questa lingua?",
+    "cleared": "Istruzioni eliminate.",
+    "unsaved_confirm": "Ci sono modifiche non salvate. Cambiare lingua e perderle?",
+    "upload_failed": "Caricamento immagine non riuscito.",
+    "load_failed": "Impossibile caricare le istruzioni."
   }
 }

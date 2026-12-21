@@ -7,6 +7,7 @@ import {
   unlockIntercomForUser
 } from '../ring.js';
 import { startRingAuth, verifyRingAuth } from '../ringAuth.js';
+import { describeError, logger } from '../logger.js';
 import { RingApi } from 'ring-client-api';
 import {
   createRingAccount,
@@ -160,6 +161,9 @@ router.post('/auth/start', requireAuth, asyncHandler(async (req, res) => {
     res
       .status(err.status ?? 500)
       .json({ error: err.message ?? 'Failed to start Ring auth' });
+    logger.warn(
+      `Ring auth start failed for user ${req.session.auth!.id}: ${err?.message ?? err}`
+    );
   }
 }));
 
@@ -194,6 +198,9 @@ router.post('/auth/verify', requireAuth, asyncHandler(async (req, res) => {
     res
       .status(err.status ?? 500)
       .json({ error: err.message ?? 'Failed to verify 2fa code' });
+    logger.warn(
+      `Ring 2FA verification failed for user ${req.session.auth!.id}: ${err?.message ?? err}`
+    );
   }
 }));
 
@@ -282,6 +289,10 @@ router.get('/summary', requireAuth, asyncHandler(async (req, res) => {
     const summary = await getRingSummaryForUser(req.session.auth!.id);
     res.json({ summary });
   } catch (err: any) {
+    logger.warn(
+      `Failed to load Ring summary for user ${req.session.auth!.id}: ${err?.message ?? err}`
+    );
+    logger.debug(`Ring summary failure details: ${describeError(err)}`);
     res.status(500).json({ error: err.message ?? 'Failed to load Ring data' });
   }
 }));
@@ -298,6 +309,10 @@ router.post('/unlock', requireAuth, asyncHandler(async (req, res) => {
   if (!intercomId) {
     return res.status(400).json({ error: 'intercomId is required' });
   }
+  logger.debug(
+    `Unlock requested by user ${req.session.auth!.id} for intercom ${intercomId}` +
+      (ringAccountId ? ` (ring account ${ringAccountId})` : '')
+  );
   try {
     await unlockIntercomForUser(
       req.session.auth!.id,
@@ -312,8 +327,13 @@ router.post('/unlock', requireAuth, asyncHandler(async (req, res) => {
       source: 'user',
       success: true
     });
+    logger.info(`Intercom ${intercomId} unlocked by user ${req.session.auth!.id}`);
     res.json({ ok: true });
   } catch (err: any) {
+    logger.warn(
+      `Unlock of intercom ${intercomId} by user ${req.session.auth!.id} failed: ${err?.message ?? err}`
+    );
+    logger.debug(`Unlock failure details: ${describeError(err)}`);
     try {
       await recordUnlockEvent({
         userId: req.session.auth!.id,
@@ -323,7 +343,7 @@ router.post('/unlock', requireAuth, asyncHandler(async (req, res) => {
         errorMessage: err.message ?? 'Unlock failed'
       });
     } catch (recordErr) {
-      console.error('Failed to record unlock event', recordErr);
+      logger.error('Failed to record unlock event', recordErr);
     }
     res.status(500).json({ error: err.message ?? 'Unlock failed' });
   }

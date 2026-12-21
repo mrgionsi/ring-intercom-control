@@ -1,6 +1,7 @@
 import express from 'express';
 import session from 'express-session';
 import SQLiteStoreFactory from 'connect-sqlite3';
+import PgStoreFactory from 'connect-pg-simple';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -11,11 +12,15 @@ import crypto from 'crypto';
 import { mkdirSync } from 'fs';
 
 import { config } from './config.js';
-import { initDb } from './db.js';
+import { getDb, initDb } from './db.js';
+import { getPgPool } from './dbClient.js';
+import { logger } from './logger.js';
 import { getRateLimits, loadRateLimits } from './rateLimits.js';
+import { isGuestInstructionsPath } from './guestInstructions.js';
 import adminRoutes from './routes/admin.js';
 import ringRoutes from './routes/ring.js';
 import guestRoutes from './routes/guest.js';
+import guestInstructionsRoutes from './routes/guestInstructions.js';
 import authRoutes from './routes/auth.js';
 import auditRoutes from './routes/audit.js';
 
@@ -24,16 +29,32 @@ import morgan from 'morgan';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SQLiteStore = SQLiteStoreFactory(session);
+const PgStore = PgStoreFactory(session);
 const resolvedDbPath = path.resolve(config.DB_PATH);
 const sessionDir = path.dirname(resolvedDbPath);
 const sessionDbFile = config.SESSION_DB_FILE;
 
 let initialized = false;
 
+function createSessionStore(): session.Store {
+  const pool = getPgPool(getDb());
+  if (pool) {
+    // Sessions live in the same Postgres database (table "session").
+    return new PgStore({ pool, createTableIfMissing: true });
+  }
+  return new SQLiteStore({
+    db: sessionDbFile,
+    dir: sessionDir
+  });
+}
+
 export async function createApp() {
   if (!initialized) {
-    mkdirSync(sessionDir, { recursive: true });
+    if (config.DB_CLIENT === 'sqlite') {
+      mkdirSync(sessionDir, { recursive: true });
+    }
     await initDb();
+    logger.info(`Database: ${getDb().dialect}`);
     await loadRateLimits();
     initialized = true;
   }
@@ -43,7 +64,10 @@ export async function createApp() {
 
   app.use(
     morgan('combined', {
-      skip: (req) => (req.originalUrl ?? req.url).startsWith('/api/guest/')
+      skip: (req) =>
+        !logger.isLevelEnabled('info') ||
+        (req.originalUrl ?? req.url).startsWith('/api/guest/'),
+      stream: { write: (line: string) => logger.info(line.trimEnd()) }
     })
   );
   app.use(helmet());
@@ -71,10 +95,7 @@ export async function createApp() {
 
   app.use(
     session({
-      store: new SQLiteStore({
-        db: sessionDbFile,
-        dir: sessionDir
-      }),
+      store: createSessionStore(),
       secret: config.SESSION_SECRET,
       resave: false,
       saveUninitialized: false,
@@ -122,6 +143,7 @@ export async function createApp() {
       token !== cookieToken ||
       !verifyCsrfToken(token)
     ) {
+      logger.debug(`CSRF check failed for ${req.method} ${req.path}`);
       return res.status(403).json({ error: 'Invalid CSRF token' });
     }
     return next();
@@ -141,7 +163,17 @@ export async function createApp() {
   const guestLimiter = rateLimit({
     windowMs: 60_000,
     max: () => getRateLimits().guestPerMinute,
-    message: { error: 'Too many guest requests, try again soon.' }
+    message: { error: 'Too many guest requests, try again soon.' },
+    // Instructions and their images have their own, looser limit so that a
+    // page with several photos cannot use up the guest's unlock budget.
+    skip: (req) => isGuestInstructionsPath(req.path)
+  });
+
+  const guestInstructionsLimiter = rateLimit({
+    windowMs: 60_000,
+    max: 300,
+    message: { error: 'Too many guest requests, try again soon.' },
+    skip: (req) => !isGuestInstructionsPath(req.path)
   });
 
   const authLimiter = rateLimit({
@@ -151,8 +183,10 @@ export async function createApp() {
   });
 
   app.use('/api/guest', guestLimiter);
+  app.use('/api/guest', guestInstructionsLimiter);
   app.use('/api/ring', authLimiter);
   app.use('/api/guest-links', authLimiter);
+  app.use('/api/guest-instructions', authLimiter);
 
   /**
    * Liveness probe endpoint.
@@ -167,6 +201,7 @@ export async function createApp() {
   app.use('/api/admin', adminRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/ring', ringRoutes);
+  app.use('/api/guest-instructions', guestInstructionsRoutes);
   app.use('/api', guestRoutes);
   app.use('/api', auditRoutes);
 

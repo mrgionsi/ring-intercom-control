@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import path from 'path';
 import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
+import { logger } from './logger.js';
 
 const require = createRequire(import.meta.url);
 let cachedRingRestClient: any;
@@ -38,7 +39,10 @@ function createPendingAuth(userId: number, restClient: any) {
   clearPendingAuthForUser(userId);
   const id = crypto.randomUUID();
   const expiresAt = Date.now() + AUTH_TTL_MS;
-  const timer = setTimeout(() => pendingAuthById.delete(id), AUTH_TTL_MS);
+  const timer = setTimeout(() => {
+    pendingAuthById.delete(id);
+    logger.debug(`Pending Ring 2FA session expired for user ${userId}`);
+  }, AUTH_TTL_MS);
   pendingAuthById.set(id, { id, userId, restClient, expiresAt, timer });
   return { id, expiresAt };
 }
@@ -64,14 +68,18 @@ export async function startRingAuth(
 ) {
   const RingRestClient = await getRingRestClientClass();
   const restClient = new RingRestClient({ email, password });
+  logger.debug(`Starting Ring auth for user ${userId}`);
   try {
     const auth = await restClient.getCurrentAuth();
+    logger.debug(`Ring auth succeeded without 2FA for user ${userId}`);
     return { refreshToken: auth.refresh_token };
   } catch (err) {
     if (restClient.promptFor2fa) {
       const { id, expiresAt } = createPendingAuth(userId, restClient);
+      logger.debug(`Ring auth requires 2FA for user ${userId}`);
       return { authSessionId: id, prompt: restClient.promptFor2fa, expiresAt };
     }
+    logger.debug(`Ring auth failed for user ${userId}: ${(err as Error)?.message ?? err}`);
     throw err;
   }
 }
@@ -83,6 +91,7 @@ export async function verifyRingAuth(
 ) {
   const pending = pendingAuthById.get(authSessionId);
   if (!pending || pending.userId !== userId) {
+    logger.debug(`Ring 2FA verify for user ${userId}: no matching pending session`);
     const error = new Error('Auth session expired. Please start again.');
     (error as any).status = 400;
     throw error;
@@ -91,6 +100,7 @@ export async function verifyRingAuth(
   try {
     const auth = await pending.restClient.getAuth(code);
     clearPendingAuth(authSessionId);
+    logger.debug(`Ring 2FA verification succeeded for user ${userId}`);
     return { refreshToken: auth.refresh_token };
   } catch (err) {
     if (pending.restClient.promptFor2fa) {

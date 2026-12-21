@@ -31,6 +31,7 @@ Published docs:
 - Ring account integration (single or multiple accounts per user)
 - Intercom unlock from web dashboard
 - Guest links with start/end window and max-use limit
+- Customizable guest page: per-language check-in instructions with photos, edited in the app
 - Admin/user role model
 - Audit trails for unlocks and login attempts
 
@@ -117,6 +118,7 @@ The project supports containerized deployment for both backend and frontend.
 - Backend image: `backend/Dockerfile`
 - Frontend image: `frontend/Dockerfile`
 - Compose stack: `docker-compose/docker-compose.yml`
+- Optional HTTPS override: `docker-compose/docker-compose.https.yml`
 - Env template: `docker-compose/.env.example`
 
 ### Frontend Container (Standalone)
@@ -175,10 +177,48 @@ Environment notes:
   for example Traefik or another HTTPS-terminating reverse proxy. This affects
   `req.ip`, login audit IPs, rate limiting, and secure-cookie handling behind
   HTTPS termination.
+- `LOG_LEVEL=info`: backend log verbosity. Accepts `error`, `warn`, `info`
+  (default) or `debug`, case-insensitive. Use `LOG_LEVEL=debug` to troubleshoot
+  Ring connection, 2FA, unlock and authentication issues; secrets such as
+  passwords and Ring refresh tokens are never logged.
 - `CLIENT_ORIGIN`: set this to the browser-facing frontend URL, for example
   `http://192.168.1.50:5173`.
 - `BACKEND_URL` in the frontend container should usually point to the Docker
   service name, for example `http://backend:3001`, not the host LAN IP.
+
+### Database: SQLite (default) or Postgres
+
+The backend stores its data in a SQLite file (`DB_PATH`, `/data/data.db` on the
+`ring-intercom-data` volume) by default. Existing installs need no changes.
+
+To use Postgres, `docker-compose.yml` includes a `postgres` service that only
+starts with the `postgres` profile. Add to `docker-compose/.env`:
+
+```env
+DB_CLIENT=postgres
+COMPOSE_PROFILES=postgres
+POSTGRES_PASSWORD=<letters and digits, e.g. from `openssl rand -hex 24`>
+```
+
+then run `docker compose up -d` as usual. The backend creates the schema on
+startup and keeps login sessions in the same database. To use your own
+Postgres server instead, set `DB_CLIENT=postgres` and `DATABASE_URL` and leave
+`COMPOSE_PROFILES` unset.
+
+**Moving an existing SQLite install to Postgres:** switch `.env` as above, run
+`docker compose up -d`, then copy the data before anyone logs in:
+
+```bash
+docker compose exec backend /nodejs/bin/node dist/scripts/migrate-sqlite-to-postgres.js
+docker compose restart backend
+```
+
+The command copies every table (users, Ring accounts, guest links, audit logs,
+settings) in one transaction, keeps row ids, and refuses to run if Postgres
+already has data (add `--replace` to overwrite it). The SQLite file is only
+read, so you can switch back by setting `DB_CLIENT=sqlite`. Users have to log
+in again after the switch. Details:
+[Database docs](https://mrgionsi.github.io/ring-intercom-control/docs/database).
 
 Stop:
 
@@ -193,6 +233,130 @@ Container logs are written to stdout/stderr, so they are visible with:
 docker logs ring-intercom-backend
 docker logs ring-intercom-frontend
 ```
+
+### HTTPS without a reverse proxy
+
+Traefik (or any other reverse proxy) is not required for HTTPS. The frontend
+container can terminate TLS itself. HTTPS is opt-in: without the variables
+below the container serves plain HTTP on port `5173`, exactly as before.
+
+When HTTPS is enabled the container serves:
+
+- HTTPS on `HTTPS_PORT` (default `8443`; map it to `443` on the host);
+- plain HTTP on `PORT` (default `5173`), either as before or, with
+  `SSL_REDIRECT_HTTP=true`, as a redirect to HTTPS. Requests from inside the
+  container (the Docker health check) are never redirected.
+
+The `/api/*` proxy to the backend works the same over HTTPS, and the frontend
+adds `X-Forwarded-Proto: https` so the backend can set secure session cookies.
+Set `TRUST_PROXY=1` on the backend so it trusts that header, and set
+`CLIENT_ORIGIN` to the HTTPS URL, for example `https://192.168.1.50`.
+
+#### Quick start: self-signed certificate (Docker Compose)
+
+`docker-compose/docker-compose.https.yml` turns HTTPS on for the standard
+stack. It generates a self-signed certificate on first start and keeps it in
+the `ring-intercom-certs` volume, so it stays the same across restarts:
+
+```bash
+cd docker-compose
+docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+```
+
+Then open `https://<host>/` and accept the browser warning once (or import
+`/certs/cert.pem` from the volume into your devices' trust store). List the
+names and IPs you use to reach the app in `SSL_SELF_SIGNED_HOSTS`, for example
+`SSL_SELF_SIGNED_HOSTS=localhost,127.0.0.1,192.168.1.50,intercom.lan` in
+`.env`; delete the volume to regenerate the certificate after changing it.
+
+#### Using your own certificate
+
+Create a self-signed certificate with one openssl command (or use one from
+your own CA or Let's Encrypt):
+
+```bash
+mkdir -p certs && openssl req -x509 -newkey rsa:2048 -nodes -days 825 -keyout certs/key.pem -out certs/cert.pem -subj "/CN=intercom.lan" -addext "subjectAltName=DNS:intercom.lan,DNS:localhost,IP:192.168.1.50"
+```
+
+The container runs as uid `65532`, so make sure it can read both files
+(`chmod 644 certs/*.pem`, or `chown 65532 certs/key.pem`). Mount them and point
+the container at them:
+
+```yaml
+services:
+  frontend:
+    environment:
+      SSL_CERT_PATH: /certs/cert.pem
+      SSL_KEY_PATH: /certs/key.pem
+      SSL_REDIRECT_HTTP: "true"
+    ports:
+      - "5173:5173"
+      - "443:8443"
+    volumes:
+      - ./certs:/certs:ro
+```
+
+Or with `docker run`:
+
+```bash
+docker run --rm -p 5173:5173 -p 443:8443 -v "$PWD/certs:/certs:ro" -e SSL_CERT_PATH=/certs/cert.pem -e SSL_KEY_PATH=/certs/key.pem -e BACKEND_URL=http://host.docker.internal:3001 ghcr.io/mrgionsi/ring-intercom-control-frontend:latest
+```
+
+#### HTTPS variables (frontend container)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SSL_CERT_PATH` | `/certs/cert.pem` | PEM certificate (chain). Setting it enables HTTPS. |
+| `SSL_KEY_PATH` | `/certs/key.pem` | PEM private key. Setting it enables HTTPS. |
+| `ENABLE_SSL` | `false` | Enable HTTPS with the default paths above. |
+| `SSL_SELF_SIGNED` | `false` | If the files are missing, generate a self-signed certificate and save it there. Enables HTTPS. |
+| `SSL_SELF_SIGNED_HOSTS` | `localhost,127.0.0.1` | Comma-separated DNS names and IPs for the generated certificate. |
+| `HTTPS_PORT` | `8443` | Port the HTTPS server listens on inside the container. |
+| `SSL_REDIRECT_HTTP` | `false` | Redirect HTTP on `PORT` to HTTPS. |
+| `HTTPS_REDIRECT_PORT` | `443` | Host port used in the redirect URL (the published HTTPS port). |
+
+If HTTPS is enabled but the files are missing and `SSL_SELF_SIGNED` is not
+set, the container exits with an error instead of silently falling back to
+HTTP.
+
+### Guest Check-in Instructions
+
+The guest page can show your own check-in instructions (directions, a photo of
+the front door, floor and apartment number...) right below the language
+selector.
+
+The easiest way is the **Guest page instructions** section on the **Links**
+page: pick a language, write with the toolbar (headings, bold, bulleted and
+numbered lists, links, images uploaded from your device) and save. Each account
+has its own text, stored on the backend data volume (`/data/guest-instructions-data`).
+
+As a fallback (for example a default for all accounts), they can also come from
+plain HTML files in the folder set by
+`GUEST_INSTRUCTIONS_DIR` (default `./guest-instructions`; `/app/guest-instructions`
+in the backend container):
+
+- one file per language, named after the language code: `en.html`, `it.html`,
+  `es.html`, `de.html`
+- fallback order: the guest's language, then `default.html`, then `en.html`;
+  with no file, no section is shown
+- images (`.png`, `.jpg`, `.webp`, `.gif`, `.avif`, `.svg`) and `.pdf` files go in
+  the same folder and are referenced by relative path, e.g.
+  `<img src="front-door.jpg">`
+- the HTML is sanitized before display: headings, paragraphs, lists, links,
+  images and tables are kept; scripts, styles, forms and iframes are removed
+
+`docker-compose.yml` mounts `docker-compose/guest-instructions` read-only. Start
+from the example:
+
+```bash
+cd docker-compose
+mkdir -p guest-instructions
+cp -R ../examples/guest-instructions/. guest-instructions/
+chmod -R a+rX guest-instructions
+```
+
+Edits are picked up on the next page load. Full guide:
+[Guest Check-in Instructions](https://mrgionsi.github.io/ring-intercom-control/docs/guest-instructions).
 
 ### Portainer + Traefik
 
@@ -220,6 +384,10 @@ Portainer notes:
   your Traefik deployment.
 - In Portainer stack deployments, escape bcrypt `$` characters as `$$` for
   `ADMIN_PASSWORD_HASH`.
+- SQLite is the default. For Postgres, uncomment the `postgres` service (and
+  its `depends_on` and volume) in the stack file and set `DB_CLIENT=postgres`
+  and `POSTGRES_PASSWORD`; or set `DATABASE_URL` for an external server. See
+  [Database: With Portainer](https://mrgionsi.github.io/ring-intercom-control/docs/database#with-portainer).
 
 ## Validation and QA
 

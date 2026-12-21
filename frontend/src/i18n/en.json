@@ -138,6 +138,7 @@
   },
   "guest": {
     "title": "Guest Access",
+    "instructions": "Check-in instructions",
     "welcome": "Welcome! Use the button below to unlock.",
     "starts": "Starts",
     "expires": "Expires",
@@ -245,5 +246,40 @@
   },
   "adminUsers": {
     "rows": "Rows"
+  },
+  "guest_instructions": {
+    "title": "Guest page instructions",
+    "hint": "Check-in instructions shown on every guest page right below the language selector: directions, a photo of the front door, the floor, Wi-Fi… Write one text per language.",
+    "lang_default": "Other languages",
+    "default_note": "Shown to guests whose language has no text of its own.",
+    "toolbar": "Formatting",
+    "heading": "Heading",
+    "subheading": "Subheading",
+    "paragraph": "Normal text",
+    "bold": "Bold",
+    "italic": "Italic",
+    "bullets": "Bulleted list",
+    "numbers": "Numbered list",
+    "link": "Insert link",
+    "unlink": "Remove link",
+    "image": "Insert image",
+    "undo": "Undo",
+    "redo": "Redo",
+    "link_prompt": "Link address (web page, email or phone number):",
+    "link_invalid": "Use a web address, an email address or a phone number.",
+    "image_alt_prompt": "Short description of the image (optional, read aloud by screen readers):",
+    "placeholder": "Write the check-in instructions for your guests…",
+    "has_content": "Has instructions",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Instructions saved.",
+    "save_failed": "Could not save the instructions.",
+    "discard": "Discard changes",
+    "clear": "Delete",
+    "clear_confirm": "Delete the instructions for this language?",
+    "cleared": "Instructions deleted.",
+    "unsaved_confirm": "You have unsaved changes. Switch language and lose them?",
+    "upload_failed": "Image upload failed.",
+    "load_failed": "Could not load the instructions."
   }
 }

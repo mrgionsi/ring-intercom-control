@@ -12,6 +12,7 @@ import { mkdirSync } from 'fs';
 
 import { config } from './config.js';
 import { initDb } from './db.js';
+import { logger } from './logger.js';
 import { getRateLimits, loadRateLimits } from './rateLimits.js';
 import { isGuestInstructionsPath } from './guestInstructions.js';
 import adminRoutes from './routes/admin.js';
@@ -44,7 +45,10 @@ export async function createApp() {
 
   app.use(
     morgan('combined', {
-      skip: (req) => (req.originalUrl ?? req.url).startsWith('/api/guest/')
+      skip: (req) =>
+        !logger.isLevelEnabled('info') ||
+        (req.originalUrl ?? req.url).startsWith('/api/guest/'),
+      stream: { write: (line: string) => logger.info(line.trimEnd()) }
     })
   );
   app.use(helmet());
@@ -123,6 +127,7 @@ export async function createApp() {
       token !== cookieToken ||
       !verifyCsrfToken(token)
     ) {
+      logger.debug(`CSRF check failed for ${req.method} ${req.path}`);
       return res.status(403).json({ error: 'Invalid CSRF token' });
     }
     return next();

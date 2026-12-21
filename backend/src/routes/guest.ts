@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import crypto from 'crypto';
+import { describeError, logger } from '../logger.js';
 import {
   createGuestLink,
   createGuestLinkTemplate,
@@ -319,16 +320,22 @@ router.post('/guest/:token/unlock', asyncHandler(async (req, res) => {
   const now = Date.now();
   const starts = Date.parse(link.startsAt);
   if (Number.isFinite(starts) && starts > now) {
+    logger.debug(`Guest unlock rejected: link ${link.id} not active yet`);
     return res.status(403).json({ error: 'Link not active yet' });
   }
   const expires = Date.parse(link.expiresAt);
   if (Number.isFinite(expires) && expires <= now) {
+    logger.debug(`Guest unlock rejected: link ${link.id} expired`);
     return res.status(410).json({ error: 'Link expired' });
   }
   if (link.maxUses !== null && link.uses >= link.maxUses) {
+    logger.debug(`Guest unlock rejected: link ${link.id} used up`);
     return res.status(410).json({ error: 'Link used up' });
   }
 
+  logger.debug(
+    `Guest unlock requested via link ${link.id} for intercom ${link.intercomId}`
+  );
   try {
     await unlockIntercomForUser(link.userId, link.intercomId, link.ringAccountId);
     await incrementGuestLinkUses(link.id);
@@ -339,8 +346,13 @@ router.post('/guest/:token/unlock', asyncHandler(async (req, res) => {
       guestLinkId: link.id,
       success: true
     });
+    logger.info(`Intercom ${link.intercomId} unlocked via guest link ${link.id}`);
     res.json({ ok: true });
   } catch (err: any) {
+    logger.warn(
+      `Guest unlock via link ${link.id} failed: ${err?.message ?? err}`
+    );
+    logger.debug(`Guest unlock failure details: ${describeError(err)}`);
     try {
       await recordUnlockEvent({
         userId: link.userId,
@@ -351,7 +363,7 @@ router.post('/guest/:token/unlock', asyncHandler(async (req, res) => {
         errorMessage: err.message ?? 'Unlock failed'
       });
     } catch (recordErr) {
-      console.error('Failed to record guest unlock event', recordErr);
+      logger.error('Failed to record guest unlock event', recordErr);
     }
     res.status(500).json({ error: err.message ?? 'Unlock failed' });
   }

@@ -31,6 +31,9 @@ These variables are read by `docker-compose/docker-compose.yml`.
   - Number of trusted proxy hops used by Express (Compose example default: `0`)
   - Use `0` when the backend is reached directly, without a reverse proxy
   - Use `1` when the backend is behind one trusted reverse proxy hop, such as Traefik
+- `LOG_LEVEL`
+  - Backend log verbosity: `error`, `warn`, `info` or `debug` (Compose default: `info`)
+  - Case-insensitive; set `debug` to troubleshoot Ring connection, auth and unlock issues
 - `DB_PATH`
   - SQLite database path inside the backend container (Compose default: `/data/data.db`)
 - `SESSION_DB_FILE`
@@ -80,6 +83,7 @@ Backend process variables and defaults:
 - `DB_PATH` (default: `./data.db`)
 - `SESSION_DB_FILE` (default: `session.db`)
 - `UNLOCK_EVENTS_MAX` (default: `10000`; must be a positive integer)
+- `LOG_LEVEL` (default: `info`; one of `error`, `warn`, `info`, `debug`, case-insensitive; unknown values fall back to `info` with a warning)
 - `GUEST_INSTRUCTIONS_DIR` (default: `./guest-instructions`; folder with `<lang>.html` guest instructions and their images, see [Guest Check-in Instructions](./guest-instructions))
 
 ## Frontend browser app (`frontend/src/api.ts`)
@@ -129,3 +133,4 @@ Variables used by the production frontend Node server:
 - `docker-compose/docker-compose.portainer.yml` expects the external Docker network `ring-intercom` to exist.
 - `docker-compose/docker-compose.portainer.yml` also references `traefik_default`, which should already exist as the external network used by your Traefik deployment.
 - Container stdout/stderr is visible via `docker logs` and `docker compose logs`.
+- Set `LOG_LEVEL=debug` to get detailed backend logs (Ring API connection, 2FA flow, unlock attempts, auth rejections). Secrets such as passwords and Ring refresh tokens are never logged.

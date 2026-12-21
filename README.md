@@ -176,6 +176,10 @@ Environment notes:
   for example Traefik or another HTTPS-terminating reverse proxy. This affects
   `req.ip`, login audit IPs, rate limiting, and secure-cookie handling behind
   HTTPS termination.
+- `LOG_LEVEL=info`: backend log verbosity. Accepts `error`, `warn`, `info`
+  (default) or `debug`, case-insensitive. Use `LOG_LEVEL=debug` to troubleshoot
+  Ring connection, 2FA, unlock and authentication issues; secrets such as
+  passwords and Ring refresh tokens are never logged.
 - `CLIENT_ORIGIN`: set this to the browser-facing frontend URL, for example
   `http://192.168.1.50:5173`.
 - `BACKEND_URL` in the frontend container should usually point to the Docker

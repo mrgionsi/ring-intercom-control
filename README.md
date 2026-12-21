@@ -34,6 +34,7 @@ Published docs:
 - Customizable guest page: per-language check-in instructions with photos, edited in the app
 - Admin/user role model
 - Audit trails for unlocks and login attempts
+- Backup and restore commands ([docs](website/docs/database.md#backups))
 
 ## UI Preview
 

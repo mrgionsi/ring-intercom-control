@@ -14,6 +14,8 @@
     "test:watch": "vitest",
     "hash-password": "node -e \"const bcrypt=require('bcryptjs'); const pw=process.argv[1]; if(!pw){console.error('Usage: npm run hash-password -- yourPassword'); process.exit(1);} console.log(bcrypt.hashSync(pw, 12));\"",
     "security:check": "npm audit --production",
+    "backup": "tsx src/scripts/backup.ts",
+    "restore": "tsx src/scripts/restore.ts",
     "migrate:sqlite-to-postgres": "tsx src/scripts/migrate-sqlite-to-postgres.ts"
   },
   "dependencies": {

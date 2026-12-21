@@ -14,6 +14,7 @@ import { mkdirSync } from 'fs';
 import { config } from './config.js';
 import { getDb, initDb } from './db.js';
 import { getPgPool } from './dbClient.js';
+import { errorHandler } from './errorHandler.js';
 import { logger } from './logger.js';
 import { getRateLimits, loadRateLimits } from './rateLimits.js';
 import { isGuestInstructionsPath } from './guestInstructions.js';
@@ -149,17 +150,6 @@ export async function createApp() {
     return next();
   });
 
-  app.use(
-    (
-      err: any,
-      _req: express.Request,
-      res: express.Response,
-      next: express.NextFunction
-    ) => {
-      return next(err);
-    }
-  );
-
   const guestLimiter = rateLimit({
     windowMs: 60_000,
     max: () => getRateLimits().guestPerMinute,
@@ -189,13 +179,21 @@ export async function createApp() {
   app.use('/api/guest-instructions', authLimiter);
 
   /**
-   * Liveness probe endpoint.
+   * Health check: the backend is up and can query its database.
    * @api GET /api/health
    * @access Public
    * @success 200 { ok: true }
+   * @error 503 Database unavailable
    */
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await checkDatabase();
+      res.json({ ok: true });
+    } catch (err: any) {
+      // Connection errors can have a code but no message.
+      logger.error(`Health check failed: ${err?.message || err?.code || err}`);
+      res.status(503).json({ ok: false, error: 'Database unavailable' });
+    }
   });
 
   app.use('/api/admin', adminRoutes);
@@ -213,7 +211,27 @@ export async function createApp() {
     });
   }
 
+  app.use(errorHandler);
+
   return app;
+}
+
+// Shorter than the 5 second timeout of the container health checks.
+const HEALTH_TIMEOUT_MS = 3_000;
+
+async function checkDatabase(): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('the database did not answer in time')),
+      HEALTH_TIMEOUT_MS
+    );
+  });
+  try {
+    await Promise.race([getDb().get('SELECT 1 AS ok'), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function generateCsrfToken(): string {

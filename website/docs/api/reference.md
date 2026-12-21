@@ -397,10 +397,12 @@ Unlock via public guest token if link is currently valid.
 
 ## `GET /api/health`
 
-Liveness probe endpoint.
+Health check: the backend is up and can query its database.
 
 - Access: `Public`
 - Success: `200 { ok: true }`
+- Errors:
+  - `503 Database unavailable`
 - Source: `backend/src/app.ts`
 
 ## `GET /api/ring/accounts`

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../api';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../components/Icon';
+import GuestInstructionsEditor from '../components/GuestInstructionsEditor';
 import { formatDateTime, toDateTimeLocalValue } from '../utils/dateTime';
 import {
   getLinkStatus,
@@ -758,6 +759,8 @@ export default function GuestLinks() {
           </div>
         )}
       </section>
+
+      <GuestInstructionsEditor />
 
       {templateModalOpen ? (
         <div className="modal-backdrop" onClick={() => setTemplateModalOpen(false)}>

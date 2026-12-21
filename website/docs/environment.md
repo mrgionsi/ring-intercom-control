@@ -85,6 +85,7 @@ Backend process variables and defaults:
 - `UNLOCK_EVENTS_MAX` (default: `10000`; must be a positive integer)
 - `LOG_LEVEL` (default: `info`; one of `error`, `warn`, `info`, `debug`, case-insensitive; unknown values fall back to `info` with a warning)
 - `GUEST_INSTRUCTIONS_DIR` (default: `./guest-instructions`; folder with `<lang>.html` guest instructions and their images, see [Guest Check-in Instructions](./guest-instructions))
+- `GUEST_INSTRUCTIONS_DATA_DIR` (default: `guest-instructions` next to `DB_PATH`, i.e. `/data/guest-instructions` in Docker; writable folder for instructions and images edited on the Links page)
 
 ## Frontend browser app (`frontend/src/api.ts`)
 

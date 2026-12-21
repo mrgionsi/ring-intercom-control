@@ -11,9 +11,46 @@ language selector, so guests find the whole self check-in procedure on one
 page: how to get to the property, a photo of the front door, which floor the
 apartment is on, the Wi-Fi name, and so on.
 
-The content comes from plain HTML files that you edit with any text editor. No
-rebuild or restart is needed: the backend reads the files on each guest page
-load.
+There are two ways to write them:
+
+- **In the app** (recommended): the **Guest page instructions** section on the
+  **Links** page, with a simple editor. Each host account has its own text.
+- **As files**: plain HTML files in a folder mounted into the backend. Useful
+  as a default for all accounts or to manage the text outside the app.
+
+Text written in the app wins; the files are the fallback. No rebuild or restart
+is needed either way: the backend reads the content on each guest page load.
+
+## Editing in the app
+
+Open **Links** and scroll to **Guest page instructions**.
+
+1. Pick a language tab: **EN**, **IT**, **ES**, **DE**, or **Other languages**
+   (shown to guests whose language has no text of its own). A dot on a tab means
+   it already has text.
+2. Write in the editor. The toolbar has:
+   - **H2** / **H3**: heading and subheading; **¶**: back to normal text
+   - **B** / **I**: bold and italic
+   - bulleted and numbered lists
+   - insert link (web address, email or phone number) and remove link
+   - insert image: pick a PNG, JPEG, GIF or WebP photo (up to 5 MB); it is
+     uploaded and placed where the cursor is
+   - undo and redo
+3. Click **Save**. **Discard changes** goes back to the saved text, and
+   **Delete** removes the text for that language.
+
+Pasted content is cleaned up the same way as files (see
+[Writing the HTML](#writing-the-html)). To check the result, open one of your
+guest links.
+
+The text and uploaded images are stored on the backend's data volume, under
+`guest-instructions/users/<account id>/` next to the database (in Docker:
+`/data/guest-instructions`). Set `GUEST_INSTRUCTIONS_DATA_DIR` to store them
+elsewhere. They use the same file names as the folder below, so you can also
+back them up or copy them as files.
+
+The language fallback is the same as for files. The guest page looks through
+the link owner's text from the app first, then the mounted folder.
 
 ## Folder layout
 

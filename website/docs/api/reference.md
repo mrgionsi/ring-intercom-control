@@ -198,6 +198,64 @@ Return the current logged-in user profile from session.
   - `401 Not authenticated`
 - Source: `backend/src/routes/auth.ts`
 
+## `GET /api/guest-instructions`
+
+Get the current user's guest page instructions for every editable language.
+
+- Access: `Authenticated`
+- Success: `200 { languages: { en, it, es, de, default } } (null when not set)`
+- Source: `backend/src/routes/guestInstructions.ts`
+
+## `PUT /api/guest-instructions/:lang`
+
+Save the current user's guest page instructions for one language. Empty html removes them (the guest page then falls back to other languages and to the host-mounted files).
+
+- Access: `Authenticated`
+- Body: `html`
+
+Body example:
+
+```json
+{
+  "html": "string"
+}
+```
+- Success: `200 { ok: true }`
+- Errors:
+  - `400 Unsupported language or invalid content`
+- Source: `backend/src/routes/guestInstructions.ts`
+
+## `POST /api/guest-instructions/images`
+
+Upload an image for the guest page instructions (raw request body).
+
+- Access: `Authenticated`
+- Body: `raw image bytes; Content-Type image/png, image/jpeg, image/gif or image/webp (max 5 MB)`
+
+Body example:
+
+```json
+{
+  "raw image bytes; Content-Type image/png": "string",
+  "image/jpeg": "string",
+  "image/gif or image/webp (max 5 MB)": "string"
+}
+```
+- Success: `200 { name }`
+- Errors:
+  - `400 Unsupported, empty, mismatched or too large image`
+- Source: `backend/src/routes/guestInstructions.ts`
+
+## `GET /api/guest-instructions/images/:name`
+
+Preview an uploaded instructions image in the editor.
+
+- Access: `Authenticated`
+- Success: `200 image`
+- Errors:
+  - `404 Image not found`
+- Source: `backend/src/routes/guestInstructions.ts`
+
 ## `GET /api/guest-link-templates`
 
 List guest link templates for current user.
@@ -317,7 +375,7 @@ Resolve a public guest link and return current validity state.
 
 ## `GET /api/guest/:token/instructions?lang=it`
 
-Host-editable check-in instructions for a guest link, in the requested language with fallback to the base language, `default.html`, then `en.html`. The HTML is returned raw; the frontend sanitizes it before rendering.
+Check-in instructions for a guest link: the link owner's instructions from the Guest Links editor, else the host-mounted files. Language fallback: requested, base language, `default.html`, then `en.html`. The HTML is returned raw; the frontend sanitizes it before rendering.
 
 - Access: `Public (valid guest token)`
 - Success: `200 { lang, html } (both null when no file exists)`
@@ -327,7 +385,7 @@ Host-editable check-in instructions for a guest link, in the requested language 
 
 ## `GET /api/guest/:token/instructions/assets/*`
 
-Image (or PDF) referenced by the guest instructions, served from the instructions directory.
+Image (or PDF) referenced by the guest instructions: the link owner's uploaded images first, then the host-mounted instructions directory.
 
 - Access: `Public (valid guest token)`
 - Success: `200 file contents`

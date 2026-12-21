@@ -22,6 +22,7 @@ import { validateGuestLinkCreateInput } from '../guestLinkValidation.js';
 import { validateGuestLinkExpiresAtUpdate } from '../guestLinkEditValidation.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { loadGuestInstructions, resolveGuestAsset } from '../guestInstructions.js';
+import { getUserInstructionsDir } from '../guestInstructionsStore.js';
 
 const router = Router();
 
@@ -258,8 +259,9 @@ router.get('/guest/:token', asyncHandler(async (req, res) => {
 }));
 
 /**
- * Host-editable check-in instructions for a guest link, in the requested
- * language with fallback to the base language, `default.html`, then `en.html`.
+ * Check-in instructions for a guest link: the link owner's instructions from
+ * the Guest Links editor, else the host-mounted files. Language fallback:
+ * requested, base language, `default.html`, then `en.html`.
  * The HTML is returned raw; the frontend sanitizes it before rendering.
  * @api GET /api/guest/:token/instructions?lang=it
  * @access Public (valid guest token)
@@ -271,14 +273,22 @@ router.get('/guest/:token/instructions', asyncHandler(async (req, res) => {
   if (!link || link.disabled) {
     return res.status(404).json({ error: 'Link not found' });
   }
-  const instructions = await loadGuestInstructions(req.query.lang);
+  // Instructions edited in the web UI by the link's owner win; the
+  // host-mounted folder is the fallback.
+  const edited = await loadGuestInstructions(
+    req.query.lang,
+    getUserInstructionsDir(link.userId)
+  );
+  const instructions = edited.html !== null
+    ? edited
+    : await loadGuestInstructions(req.query.lang);
   res.set('Cache-Control', 'no-store');
   res.json(instructions);
 }));
 
 /**
- * Image (or PDF) referenced by the guest instructions, served from the
- * instructions directory.
+ * Image (or PDF) referenced by the guest instructions: the link owner's
+ * uploaded images first, then the host-mounted instructions directory.
  * @api GET /api/guest/:token/instructions/assets/*
  * @access Public (valid guest token)
  * @success 200 file contents
@@ -289,7 +299,10 @@ router.get('/guest/:token/instructions/assets/*', asyncHandler(async (req, res) 
   if (!link || link.disabled) {
     return res.status(404).json({ error: 'Link not found' });
   }
-  const asset = await resolveGuestAsset((req.params as Record<string, string>)[0]);
+  const requested = (req.params as Record<string, string>)[0];
+  const asset =
+    (await resolveGuestAsset(requested, getUserInstructionsDir(link.userId))) ??
+    (await resolveGuestAsset(requested));
   if (!asset) {
     return res.status(404).json({ error: 'File not found' });
   }

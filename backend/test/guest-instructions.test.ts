@@ -7,8 +7,8 @@ import type { Server } from 'http';
 
 vi.mock('../src/db.js', () => ({
   getGuestLinkByToken: vi.fn(async (token: string) => {
-    if (token === 'valid-token') return { token, disabled: 0 };
-    if (token === 'disabled-token') return { token, disabled: 1 };
+    if (token === 'valid-token') return { token, disabled: 0, userId: 7 };
+    if (token === 'disabled-token') return { token, disabled: 1, userId: 7 };
     return null;
   })
 }));

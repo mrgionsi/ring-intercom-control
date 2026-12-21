@@ -37,3 +37,22 @@ export async function apiFetch<T>(
 
   return res.json();
 }
+
+/** POST a file as the raw request body (keeps credentials and CSRF header). */
+export async function apiUpload<T>(path: string, file: Blob): Promise<T> {
+  const csrfToken = localStorage.getItem(CSRF_KEY);
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {})
+    },
+    body: file
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data?.error ?? 'Request failed');
+  }
+  return res.json();
+}

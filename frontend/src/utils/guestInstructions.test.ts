@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isRelativeUrl, sanitizeGuestInstructions, toAssetUrl } from './guestInstructions';
+import {
+  isRelativeUrl,
+  normalizeLinkUrl,
+  sanitizeGuestInstructions,
+  toAssetUrl,
+  toStoredInstructions
+} from './guestInstructions';
 
 const BASE = '/api/guest/tok123/instructions/assets';
 
@@ -94,5 +100,56 @@ describe('url helpers', () => {
 
   it('builds asset URLs', () => {
     expect(toAssetUrl('./a b.jpg', `${BASE}/`)).toBe(`${BASE}/a%20b.jpg`);
+  });
+});
+
+describe('toStoredInstructions', () => {
+  const EDITOR = '/api/guest-instructions/images';
+
+  it('turns editor image URLs back into stored file names', () => {
+    const stored = toStoredInstructions(
+      `<p>Door</p><img src="${EDITOR}/img-0123456789abcdef.png" alt="door" loading="lazy">`,
+      EDITOR
+    );
+    expect(stored).toBe('<p>Door</p><img src="img-0123456789abcdef.png" alt="door">');
+  });
+
+  it('round-trips through the editor and the guest page', () => {
+    const original = '<h2>Hi</h2><ul><li>One</li></ul><img src="img-0123456789abcdef.jpg" alt="x">';
+    const inEditor = sanitizeGuestInstructions(original, EDITOR);
+    expect(toStoredInstructions(inEditor, EDITOR)).toBe(original);
+  });
+
+  it('sanitizes and drops link targets on save', () => {
+    const stored = toStoredInstructions(
+      '<p style="color:red" onclick="x()">Hi <a href="https://x.test" target="_blank" rel="noopener">x</a></p><script>bad()</script>',
+      EDITOR
+    );
+    expect(stored).toBe('<p>Hi <a href="https://x.test">x</a></p>');
+  });
+
+  it('treats an editor with only empty lines as empty', () => {
+    expect(toStoredInstructions('<p><br></p><div>&nbsp;</div>', EDITOR)).toBe('');
+    expect(toStoredInstructions('', EDITOR)).toBe('');
+  });
+});
+
+describe('normalizeLinkUrl', () => {
+  it('keeps web, mail and phone links', () => {
+    expect(normalizeLinkUrl('https://maps.example.com')).toBe('https://maps.example.com');
+    expect(normalizeLinkUrl('mailto:host@example.com')).toBe('mailto:host@example.com');
+    expect(normalizeLinkUrl('tel:+39000')).toBe('tel:+39000');
+  });
+
+  it('completes bare domains, emails and phone numbers', () => {
+    expect(normalizeLinkUrl('maps.example.com/x')).toBe('https://maps.example.com/x');
+    expect(normalizeLinkUrl('host@example.com')).toBe('mailto:host@example.com');
+    expect(normalizeLinkUrl('+39 333 123 4567')).toBe('tel:+393331234567');
+  });
+
+  it('refuses other schemes and empty input', () => {
+    expect(normalizeLinkUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizeLinkUrl('data:text/html,x')).toBeNull();
+    expect(normalizeLinkUrl('  ')).toBeNull();
   });
 });

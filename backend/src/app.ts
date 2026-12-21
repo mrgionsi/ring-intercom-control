@@ -18,6 +18,7 @@ import { isGuestInstructionsPath } from './guestInstructions.js';
 import adminRoutes from './routes/admin.js';
 import ringRoutes from './routes/ring.js';
 import guestRoutes from './routes/guest.js';
+import guestInstructionsRoutes from './routes/guestInstructions.js';
 import authRoutes from './routes/auth.js';
 import auditRoutes from './routes/audit.js';
 
@@ -170,6 +171,7 @@ export async function createApp() {
   app.use('/api/guest', guestInstructionsLimiter);
   app.use('/api/ring', authLimiter);
   app.use('/api/guest-links', authLimiter);
+  app.use('/api/guest-instructions', authLimiter);
 
   /**
    * Liveness probe endpoint.
@@ -184,6 +186,7 @@ export async function createApp() {
   app.use('/api/admin', adminRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/ring', ringRoutes);
+  app.use('/api/guest-instructions', guestInstructionsRoutes);
   app.use('/api', guestRoutes);
   app.use('/api', auditRoutes);
 

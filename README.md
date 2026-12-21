@@ -31,7 +31,7 @@ Published docs:
 - Ring account integration (single or multiple accounts per user)
 - Intercom unlock from web dashboard
 - Guest links with start/end window and max-use limit
-- Customizable guest page: per-language check-in instructions with photos
+- Customizable guest page: per-language check-in instructions with photos, edited in the app
 - Admin/user role model
 - Audit trails for unlocks and login attempts
 
@@ -289,7 +289,15 @@ HTTP.
 
 The guest page can show your own check-in instructions (directions, a photo of
 the front door, floor and apartment number...) right below the language
-selector. They come from plain HTML files in the folder set by
+selector.
+
+The easiest way is the **Guest page instructions** section on the **Links**
+page: pick a language, write with the toolbar (headings, bold, bulleted and
+numbered lists, links, images uploaded from your device) and save. Each account
+has its own text, stored on the backend data volume (`/data/guest-instructions`).
+
+As a fallback (for example a default for all accounts), they can also come from
+plain HTML files in the folder set by
 `GUEST_INSTRUCTIONS_DIR` (default `./guest-instructions`; `/app/guest-instructions`
 in the backend container):
 

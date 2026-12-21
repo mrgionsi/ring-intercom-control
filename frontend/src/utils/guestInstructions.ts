@@ -77,3 +77,46 @@ export function sanitizeGuestInstructions(html: string, assetBase: string): stri
     ALLOW_ARIA_ATTR: false
   });
 }
+
+/**
+ * Prepare editor content for saving: sanitize with the same allowlist and turn
+ * editor preview URLs (`<editorBase>/img-....png`) back into the relative file
+ * names stored next to the HTML. Link targets are dropped; the guest page adds
+ * them again when rendering.
+ */
+export function toStoredInstructions(html: string, editorBase: string): string {
+  const prefix = `${editorBase.replace(/\/+$/, '')}/`;
+  const purifier = DOMPurify(window);
+  purifier.addHook('afterSanitizeAttributes', (node) => {
+    const element = node as Element;
+    const attr = element.tagName === 'IMG' ? 'src' : element.tagName === 'A' ? 'href' : null;
+    if (!attr) return;
+    const value = element.getAttribute(attr);
+    if (value && value.startsWith(prefix)) {
+      element.setAttribute(attr, decodeURI(value.slice(prefix.length)));
+    }
+    if (element.tagName === 'IMG' && element.getAttribute('loading') === 'lazy') {
+      element.removeAttribute('loading');
+    }
+  });
+  const cleaned = purifier
+    .sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR, ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false })
+    .trim();
+  // An editor left with only empty paragraphs or line breaks counts as empty.
+  const text = cleaned.replace(/<br\s*\/?>|<\/?(p|div)>|&nbsp;|\s/gi, '');
+  return text ? cleaned : '';
+}
+
+/**
+ * Normalize a URL typed by the host: keep http(s), mailto and tel links, add
+ * https:// to bare domains, refuse anything else.
+ */
+export function normalizeLinkUrl(input: string): string | null {
+  const value = input.trim();
+  if (!value) return null;
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(value)) return value;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null;
+  if (/^\+?[0-9][0-9 ()-]{5,}$/.test(value)) return `tel:${value.replace(/[^+0-9]/g, '')}`;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return `mailto:${value}`;
+  return `https://${value}`;
+}

@@ -93,6 +93,12 @@ Variables used by the production frontend Node server:
   - Backend origin used for proxying `/api/*` requests (required in container setup)
 - `PROXY_TIMEOUT_MS` (default: `15000`)
 - `MAX_BODY_BYTES` (default: `1048576`)
+- Optional HTTPS (see [Deployment → HTTPS without a reverse proxy](./deployment#https-without-a-reverse-proxy)):
+  - `SSL_CERT_PATH` (default: `/certs/cert.pem`), `SSL_KEY_PATH` (default: `/certs/key.pem`)
+  - `ENABLE_SSL` (default: `false`)
+  - `SSL_SELF_SIGNED` (default: `false`), `SSL_SELF_SIGNED_HOSTS` (default: `localhost,127.0.0.1`)
+  - `HTTPS_PORT` (default: `8443`)
+  - `SSL_REDIRECT_HTTP` (default: `false`), `HTTPS_REDIRECT_PORT` (default: `443`)
 
 ## Test and utility variables (optional)
 

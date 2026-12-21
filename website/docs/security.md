@@ -17,6 +17,18 @@ Live docs URL: `https://mrgionsi.github.io/ring-intercom-control/`
 - Ring refresh tokens are encrypted at rest.
 - Plain Ring credentials are only used during onboarding and should not be stored.
 
+## Doorbell notifications
+
+- A notification contains the intercom's name and a short text, encrypted for
+  the receiving browser. The browser vendor's push service delivers it but
+  cannot read it.
+- The backend only sends to the known push services of Google, Mozilla, Apple
+  and Microsoft, whatever address a client submits.
+- Notifications cannot open the door: opening one leads to the app, which
+  requires a login.
+- Logging out does not turn notifications off. On a shared device, turn them
+  off on the Settings page first.
+
 ## Database
 
 - With Postgres, use a dedicated database user that owns only the app's

@@ -32,6 +32,7 @@ Published docs:
 - Intercom unlock from web dashboard
 - Guest links with start/end window and max-use limit
 - Customizable guest page: per-language check-in instructions with photos, edited in the app
+- Doorbell notifications on your phone or computer when someone rings the intercom
 - Admin/user role model
 - Audit trails for unlocks and login attempts
 

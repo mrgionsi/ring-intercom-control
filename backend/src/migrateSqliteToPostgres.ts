@@ -17,7 +17,8 @@ export const MIGRATED_TABLES = [
   'login_attempts',
   'login_audit',
   'guest_link_templates',
-  'device_health_history'
+  'device_health_history',
+  'push_subscriptions'
 ] as const;
 
 /** Tables with an auto-increment `id` whose Postgres sequence must be moved past the copied ids. */
@@ -28,7 +29,8 @@ const SERIAL_TABLES = [
   'unlock_events',
   'login_audit',
   'guest_link_templates',
-  'device_health_history'
+  'device_health_history',
+  'push_subscriptions'
 ];
 
 // Postgres allows at most 65535 bind parameters per statement.

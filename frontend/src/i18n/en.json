@@ -281,5 +281,20 @@
     "unsaved_confirm": "You have unsaved changes. Switch language and lose them?",
     "upload_failed": "Image upload failed.",
     "load_failed": "Could not load the instructions."
+  },
+  "notifications": {
+    "title": "Doorbell notifications",
+    "desc": "Get a notification on this device when someone rings one of your intercoms, even when this page is closed.",
+    "on": "On for this browser",
+    "off": "Off for this browser",
+    "enable": "Turn on",
+    "disable": "Turn off",
+    "test": "Send a test",
+    "test_sent": "Test notification sent.",
+    "test_failed": "The test notification could not be sent. Turn notifications off and on again.",
+    "insecure": "Notifications need HTTPS with a certificate this browser trusts. Open the app over https:// to turn them on.",
+    "unsupported": "This browser does not support notifications. On iPhone and iPad, add the app to the Home Screen first and open it from there.",
+    "blocked": "Notifications are blocked for this site. Allow them in the browser settings and reload the page.",
+    "unreachable": "This browser could not reach its push service. Check that the network does not block it and try again."
   }
 }

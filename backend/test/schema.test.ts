@@ -17,7 +17,8 @@ const APP_TABLES = [
   'login_attempts',
   'login_audit',
   'guest_link_templates',
-  'device_health_history'
+  'device_health_history',
+  'push_subscriptions'
 ];
 
 const created: Array<() => Promise<void>> = [];
@@ -198,6 +199,7 @@ describe('fresh schema', () => {
         'guest_link_templates',
         'guest_links',
         'login_audit',
+        'push_subscriptions',
         'ring_accounts',
         'unlock_events',
         'users'
@@ -219,7 +221,8 @@ describe('fresh schema', () => {
         'unlock_events:CASCADE',
         'unlock_events:SET NULL',
         'guest_link_templates:CASCADE',
-        'device_health_history:CASCADE'
+        'device_health_history:CASCADE',
+        'push_subscriptions:CASCADE'
       ])
     );
   });

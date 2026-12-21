@@ -403,6 +403,80 @@ Liveness probe endpoint.
 - Success: `200 { ok: true }`
 - Source: `backend/src/app.ts`
 
+## `GET /api/notifications/public-key`
+
+Return the public key a browser needs to subscribe to push notifications.
+
+- Access: `Authenticated`
+- Success: `200 { publicKey }`
+- Source: `backend/src/routes/notifications.ts`
+
+## `DELETE /api/notifications/subscriptions`
+
+Turn off notifications for one browser.
+
+- Access: `Authenticated`
+- Body: `endpoint`
+
+Body example:
+
+```json
+{
+  "endpoint": "string"
+}
+```
+- Success: `200 { ok: true }`
+- Errors:
+  - `400 endpoint is required`
+- Source: `backend/src/routes/notifications.ts`
+
+## `POST /api/notifications/subscriptions`
+
+Turn on doorbell notifications for this browser. The subscription is the JSON form of a browser PushSubscription.
+
+- Access: `Authenticated`
+- Body: `subscription,language?`
+
+Body example:
+
+```json
+{
+  "subscription": "string",
+  "language": "string"
+}
+```
+- Success: `200 { ok: true }`
+- Errors:
+  - `400 Invalid push subscription`
+- Source: `backend/src/routes/notifications.ts`
+
+## `POST /api/notifications/subscriptions/status`
+
+Check whether this browser receives the current user's notifications.
+
+- Access: `Authenticated`
+- Body: `endpoint`
+
+Body example:
+
+```json
+{
+  "endpoint": "string"
+}
+```
+- Success: `200 { subscribed }`
+- Errors:
+  - `400 endpoint is required`
+- Source: `backend/src/routes/notifications.ts`
+
+## `POST /api/notifications/test`
+
+Send a test notification to all of the current user's browsers.
+
+- Access: `Authenticated`
+- Success: `200 { sent, failed }`
+- Source: `backend/src/routes/notifications.ts`
+
 ## `GET /api/ring/accounts`
 
 List Ring accounts for current user.

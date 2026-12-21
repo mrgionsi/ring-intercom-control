@@ -3,6 +3,7 @@ import { apiFetch } from '../api';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../utils/dateTime';
 import { Icon } from '../components/Icon';
+import { NotificationSettings } from '../components/NotificationSettings';
 
 type RingAccount = {
   id: number;
@@ -477,6 +478,8 @@ export default function Settings() {
           </div>
         )}
       </section>
+
+      <NotificationSettings />
 
       {error ? <p className="error">{error}</p> : null}
 

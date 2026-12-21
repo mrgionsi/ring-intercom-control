@@ -139,7 +139,7 @@ Postgres:
 
 - It copies every table: settings, users, Ring accounts and their encrypted
   tokens, guest links and templates, unlock events, login attempts, the login
-  audit and device health history.
+  audit, device health history and notification subscriptions.
 - Row ids are kept, so links between rows stay intact. Postgres id sequences
   are moved past the copied ids.
 - Everything is copied in one transaction. If anything fails, no data is
@@ -304,7 +304,8 @@ safely.
 | `login_attempts` | Failed login counters and lockouts |
 | `login_audit` | Login history with IP and user agent |
 | `device_health_history` | Battery, signal and firmware samples per intercom |
-| `settings` | Runtime settings such as rate limits |
+| `push_subscriptions` | Browsers that receive doorbell notifications |
+| `settings` | Runtime settings such as rate limits, and the push notification keys (private key encrypted) |
 | `session` | Login sessions (Postgres only; SQLite uses `session.db`) |
 
 Ids are auto-incrementing integers. Dates are stored as ISO 8601 text in UTC,

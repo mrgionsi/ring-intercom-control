@@ -2,11 +2,13 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import {
   clearRingAccountCache,
+  disconnectRingApi,
   getRingSummaryForUser,
   setRingAccountRefreshToken,
   unlockIntercomForUser
 } from '../ring.js';
 import { startRingAuth, verifyRingAuth } from '../ringAuth.js';
+import { syncDingListenersInBackground } from '../dingNotifications.js';
 import { describeError, logger } from '../logger.js';
 import { RingApi } from 'ring-client-api';
 import {
@@ -92,6 +94,7 @@ router.post('/refresh-token', requireAuth, asyncHandler(async (req, res) => {
     targetAccountId,
     refreshToken.trim()
   );
+  syncDingListenersInBackground(req.session.auth!.id);
   res.json({ ok: true, ringAccountId: targetAccountId });
 }));
 
@@ -108,14 +111,16 @@ router.post('/refresh-token/test', requireAuth, asyncHandler(async (req, res) =>
   if (!refreshToken || typeof refreshToken !== 'string') {
     return res.status(400).json({ error: 'refreshToken is required' });
   }
+  const api = new RingApi({ refreshToken: refreshToken.trim() });
   try {
-    const api = new RingApi({ refreshToken: refreshToken.trim() });
     const locations = await api.getLocations();
     res.json({ ok: true, locations: locations.length });
   } catch (err: any) {
     res
       .status(400)
       .json({ error: err.message ?? 'Refresh token is invalid' });
+  } finally {
+    disconnectRingApi(api);
   }
 }));
 

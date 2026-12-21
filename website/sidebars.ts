@@ -8,6 +8,7 @@ const sidebars: SidebarsConfig = {
     'environment',
     'database',
     'guest-instructions',
+    'notifications',
     {
       type: 'category',
       label: 'API',

@@ -13,7 +13,8 @@ const routeFiles = [
   'backend/src/routes/guest.ts',
   'backend/src/routes/guestInstructions.ts',
   'backend/src/routes/admin.ts',
-  'backend/src/routes/audit.ts'
+  'backend/src/routes/audit.ts',
+  'backend/src/routes/notifications.ts'
 ];
 
 const mountPrefixByFile = {
@@ -23,6 +24,7 @@ const mountPrefixByFile = {
   'backend/src/routes/audit.ts': '/api',
   'backend/src/routes/guest.ts': '/api',
   'backend/src/routes/guestInstructions.ts': '/api/guest-instructions',
+  'backend/src/routes/notifications.ts': '/api/notifications',
   'backend/src/app.ts': ''
 };
 

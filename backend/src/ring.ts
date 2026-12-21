@@ -1,5 +1,6 @@
 import { RingApi } from 'ring-client-api';
 import { decrypt, encrypt } from './crypto.js';
+import { describeError, logger } from './logger.js';
 import {
   getDefaultRingAccountForUser,
   getLastDeviceHealthSample,
@@ -43,6 +44,7 @@ export function clearRingAccountCache(
   ringAccountId: number
 ): void {
   const key = accountCacheKey(userId, ringAccountId);
+  logger.debug(`Clearing cached Ring API client for ${key}`);
   ringApiByUser.delete(key);
   ringInitByUser.delete(key);
 }
@@ -83,18 +85,33 @@ export async function getRingApiForAccount(
   }
 
   const init = (async () => {
-    const refreshToken = await getRingAccountRefreshToken(userId, ringAccountId);
-    const api = new RingApi({ refreshToken });
+    logger.debug(`Connecting to Ring API for ${key}`);
+    try {
+      const refreshToken = await getRingAccountRefreshToken(userId, ringAccountId);
+      const api = new RingApi({ refreshToken });
 
-    api.onRefreshTokenUpdated.subscribe(async ({ newRefreshToken }) => {
-      if (newRefreshToken) {
-        await setRingAccountRefreshToken(userId, ringAccountId, newRefreshToken);
-      }
-    });
+      api.onRefreshTokenUpdated.subscribe(async ({ newRefreshToken }) => {
+        if (newRefreshToken) {
+          logger.debug(`Ring refresh token rotated for ${key}; persisting`);
+          try {
+            await setRingAccountRefreshToken(userId, ringAccountId, newRefreshToken);
+          } catch (err) {
+            logger.error(
+              `Failed to persist rotated Ring refresh token for ${key}: ${describeError(err)}`
+            );
+          }
+        }
+      });
 
-    ringApiByUser.set(key, api);
-    ringInitByUser.delete(key);
-    return api;
+      ringApiByUser.set(key, api);
+      ringInitByUser.delete(key);
+      logger.debug(`Ring API client ready for ${key}`);
+      return api;
+    } catch (err) {
+      ringInitByUser.delete(key);
+      logger.debug(`Ring API client init failed for ${key}: ${(err as Error)?.message ?? err}`);
+      throw err;
+    }
   })();
 
   ringInitByUser.set(key, init);
@@ -112,6 +129,9 @@ export async function getRingSummaryForUser(
       }
       const api = await getRingApiForAccount(userId, account.id);
       const locations = await api.getLocations();
+      logger.debug(
+        `Ring account ${account.id} for user ${userId}: ${(locations as any[]).length} location(s)`
+      );
       return (locations as any[]).map((location) => {
       const intercoms = (location.intercoms ?? []).map((intercom: any) => {
       const raw = intercom.data ?? intercom;
@@ -222,8 +242,9 @@ async function maybeRecordHealthSample(
       rssi: sample.rssi,
       otaStatus: sample.otaStatus
     });
-  } catch {
+  } catch (err) {
     // best-effort only
+    logger.debug(`Failed to record health sample for intercom ${intercomId}`, err);
   }
 }
 
@@ -247,8 +268,12 @@ export async function unlockIntercomForUser(
       (item) => String(item.id) === String(intercomId)
     );
     if (!intercom) {
+      logger.debug(
+        `Intercom ${intercomId} not found in ring account ${ringAccountId} (${allIntercoms.length} intercom(s) available)`
+      );
       throw new Error('INTERCOM_NOT_FOUND');
     }
+    logger.debug(`Unlocking intercom ${intercomId} via ring account ${ringAccountId}`);
     await tryUnlock(intercom);
     return;
   }
@@ -264,14 +289,20 @@ export async function unlockIntercomForUser(
     try {
       await unlockIntercomForUser(userId, intercomId, account.id);
       return;
-    } catch {
-      // continue
+    } catch (err) {
+      logger.debug(
+        `Unlock via ring account ${account.id} failed, trying next: ${(err as Error)?.message ?? err}`
+      );
     }
   }
   throw new Error('INTERCOM_NOT_FOUND');
 }
 
 async function tryUnlock(device: any): Promise<void> {
+  const method = ['unlock', 'openDoor', 'unlockDoor', 'open'].find(
+    (name) => typeof device[name] === 'function'
+  );
+  logger.debug(`Unlock method for intercom ${device?.id}: ${method ?? 'none'}`);
   if (typeof device.unlock === 'function') {
     await device.unlock();
     return;

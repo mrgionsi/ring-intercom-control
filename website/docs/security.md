@@ -17,6 +17,19 @@ Live docs URL: `https://mrgionsi.github.io/ring-intercom-control/`
 - Ring refresh tokens are encrypted at rest.
 - Plain Ring credentials are only used during onboarding and should not be stored.
 
+## Database
+
+- With Postgres, use a dedicated database user that owns only the app's
+  database, and a random password.
+- The bundled Compose/Portainer `postgres` service publishes no ports; keep it
+  that way. For a remote server, use `?sslmode=verify-full` in `DATABASE_URL`
+  so the connection is encrypted and the certificate checked.
+- Backups contain password hashes and encrypted Ring tokens: protect them like
+  the live data, and store `MASTER_KEY` separately but safely, since restored
+  tokens cannot be decrypted without it.
+- `DATABASE_URL` contains the database password: treat it as a secret. The
+  migration command hides the password when it prints the URL.
+
 ## Transport and cookies
 
 - Use HTTPS in production.

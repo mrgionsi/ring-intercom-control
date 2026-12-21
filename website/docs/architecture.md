@@ -8,7 +8,7 @@ Live docs URL: `https://mrgionsi.github.io/ring-intercom-control/`
 
 ## Components
 
-- `backend/`: Express API, auth/session, Ring integration, SQLite persistence
+- `backend/`: Express API, auth/session, Ring integration, SQLite or Postgres persistence
 - `frontend/`: React + Vite app for admin/user/guest operations
 - `website/`: Docusaurus documentation site
 
@@ -17,7 +17,7 @@ Live docs URL: `https://mrgionsi.github.io/ring-intercom-control/`
 1. User authenticates against backend session auth.
 2. Frontend calls backend `/api/*` endpoints.
 3. Backend decrypts Ring refresh token and performs Ring API operations.
-4. Data is persisted in SQLite (`data.db`) and sessions in SQLite store.
+4. Data and sessions are persisted in SQLite (`data.db`, `session.db`) by default, or in Postgres when `DB_CLIENT=postgres` (see [Database](./database)). All SQL lives in `backend/src/db.ts`, behind the small adapter in `backend/src/dbClient.ts`; `backend/src/migrateSqliteToPostgres.ts` copies SQLite data into Postgres.
 
 ## Data model highlights
 
@@ -25,6 +25,11 @@ Live docs URL: `https://mrgionsi.github.io/ring-intercom-control/`
 - Ring accounts per user
 - Guest links with date-range and usage limits
 - Unlock events and login audit trails
+
+The full table list is on the [Database](./database#tables) page. The schema is
+created and upgraded on startup by `initDb()` in `backend/src/db.ts`, with the
+same SQL for both databases. The adapter rewrites the few differences for
+Postgres (`?` placeholders to `$n`, `AUTOINCREMENT` to `SERIAL`).
 
 ## Security boundaries
 

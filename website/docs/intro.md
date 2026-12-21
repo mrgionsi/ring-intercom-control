@@ -22,6 +22,8 @@ The project scope is:
 - create time-bound guest links with usage limits and status tracking
 - support admin operations for user management, visibility, and governance
 - provide auditable operational behavior (login attempts, unlock events, limits)
+- store data in SQLite (zero setup) or Postgres, with a built-in migration from
+  SQLite to Postgres
 
 This documentation covers:
 
@@ -37,6 +39,8 @@ This documentation covers:
 - [Architecture](./architecture)
 - [Deployment](./deployment)
 - [Environment Variables](./environment)
+- [Database](./database)
+- [Guest Instructions](./guest-instructions)
 - [API](./api)
 - [Development](./development)
 - [Security](./security)

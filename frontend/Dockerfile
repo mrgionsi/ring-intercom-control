@@ -13,6 +13,11 @@ COPY . .
 # Build static assets
 RUN npm run build
 
+# Empty directory for optional TLS certificates (see SSL_* env vars). It is
+# owned by the runtime user so a named volume mounted here is writable and
+# a generated self-signed certificate survives restarts.
+RUN mkdir -p /certs
+
 # Stage: prod
 FROM gcr.io/distroless/nodejs24-debian13@sha256:482fabdb0f0353417ab878532bb3bf45df925e3741c285a68038fb138b714cba
 
@@ -21,12 +26,16 @@ LABEL org.opencontainers.image.description="Frontend web app for Ring Intercom C
 WORKDIR /app
 
 COPY --from=builder --chown=65532:65532 /app/dist ./dist
-COPY --chown=65532:65532 server.mjs ./server.mjs
+COPY --chown=65532:65532 server.mjs tls.mjs ./
+COPY --from=builder --chown=65532:65532 /certs /certs
 
 ENV NODE_ENV=production
 ENV PORT=5173
+ENV HTTPS_PORT=8443
 
-EXPOSE 5173
+# 5173: HTTP. 8443: HTTPS, only when SSL_CERT_PATH/SSL_KEY_PATH, ENABLE_SSL
+# or SSL_SELF_SIGNED are set.
+EXPOSE 5173 8443
 USER nonroot
 
 CMD ["server.mjs"]

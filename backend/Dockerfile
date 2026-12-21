@@ -36,6 +36,8 @@ COPY --from=builder --chown=65532:65532 /app/dist ./dist
 COPY --from=builder --chown=65532:65532 /runtime-data /data
 
 ENV DB_PATH=/data/data.db
+# Mount host-editable guest instructions (<lang>.html + images) here, read-only.
+ENV GUEST_INSTRUCTIONS_DIR=/app/guest-instructions
 
 EXPOSE 3001
 USER nonroot

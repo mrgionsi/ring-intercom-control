@@ -66,8 +66,7 @@ docker compose restart backend
 ```
 
 See [Database](./environment#database) for external servers and migration
-details. `docker-compose.portainer.yml` does not include Postgres; to use one
-there, set `DB_CLIENT=postgres` and `DATABASE_URL` on the backend service.
+details. For Portainer, see [Postgres in Portainer](#postgres-in-portainer).
 
 ## Deploy via Portainer
 
@@ -93,6 +92,25 @@ Notes:
   reverse proxy hop or `TRUST_PROXY=0` if you are exposing direct IP.
 - `frontend` is attached to both `traefik_default` and `ring-intercom`.
 - `backend` is attached only to `ring-intercom` and is not exposed publicly.
+
+### Postgres in Portainer
+
+The stack uses SQLite by default. `docker-compose.portainer.yml` contains a
+commented-out `postgres` service (internal `ring-intercom` network only, no
+published ports). To enable it:
+
+1. Uncomment the `postgres` service, the backend's `depends_on` block and the
+   `ring-intercom-postgres` volume.
+2. In the stack environment, set `DB_CLIENT=postgres` and `POSTGRES_PASSWORD`
+   (letters and digits, or URL-encoded). `POSTGRES_USER` and `POSTGRES_DB`
+   default to `ring` / `ring_intercom`.
+3. Update the stack. To keep existing data, open the backend container's
+   console in Portainer (or use `docker exec`) before anyone logs in, run
+   `/nodejs/bin/node dist/scripts/migrate-sqlite-to-postgres.js`, then restart
+   the backend container.
+
+To use an external Postgres server instead, leave the service commented out
+and set `DB_CLIENT=postgres` and `DATABASE_URL`.
 - Keep `CLIENT_ORIGIN` set to the frontend URL seen by the browser.
 - Keep `BACKEND_URL` in the frontend container pointed at the internal Docker
   service, usually `http://backend:3001`.

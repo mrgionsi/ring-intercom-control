@@ -384,6 +384,10 @@ Portainer notes:
   your Traefik deployment.
 - In Portainer stack deployments, escape bcrypt `$` characters as `$$` for
   `ADMIN_PASSWORD_HASH`.
+- SQLite is the default. For Postgres, uncomment the `postgres` service (and
+  its `depends_on` and volume) in the stack file and set `DB_CLIENT=postgres`
+  and `POSTGRES_PASSWORD`; or set `DATABASE_URL` for an external server. See
+  [Postgres in Portainer](https://mrgionsi.github.io/ring-intercom-control/docs/deployment#postgres-in-portainer).
 
 ## Validation and QA
 

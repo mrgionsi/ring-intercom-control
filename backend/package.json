@@ -25,8 +25,8 @@
     "express-rate-limit": "^7.4.0",
     "express-session": "^1.18.1",
     "helmet": "^7.1.0",
-    "morgan": "^1.10.1",
-    "ring-client-api": "^14.3.0",
+    "morgan": "^1.12.1",
+    "ring-client-api": "^15.0.1",
     "sqlite": "^5.1.1",
     "sqlite3": "^6.0.1"
   },
@@ -38,7 +38,7 @@
     "@types/express-session": "^1.19.0",
     "@types/morgan": "^1.9.10",
     "@types/node": "^25.6.0",
-    "tsx": "^4.10.5",
+    "tsx": "^4.23.16",
     "typescript": "^5.6.3",
     "vitest": "^4.1.12"
   },

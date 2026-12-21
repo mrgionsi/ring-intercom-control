@@ -101,6 +101,15 @@ describe('url helpers', () => {
   it('builds asset URLs', () => {
     expect(toAssetUrl('./a b.jpg', `${BASE}/`)).toBe(`${BASE}/a%20b.jpg`);
   });
+
+  it('keeps existing percent escapes instead of double-encoding them', () => {
+    expect(toAssetUrl('images/gate%201.png', BASE)).toBe(`${BASE}/images/gate%201.png`);
+    expect(toAssetUrl('images/gate 1.png', BASE)).toBe(`${BASE}/images/gate%201.png`);
+  });
+
+  it('encodes malformed escapes instead of throwing', () => {
+    expect(toAssetUrl('bad%.png', BASE)).toBe(`${BASE}/bad%25.png`);
+  });
 });
 
 describe('toStoredInstructions', () => {
@@ -130,7 +139,20 @@ describe('toStoredInstructions', () => {
 
   it('treats an editor with only empty lines as empty', () => {
     expect(toStoredInstructions('<p><br></p><div>&nbsp;</div>', EDITOR)).toBe('');
+    expect(toStoredInstructions('<p class="MsoNormal"><br></p>', EDITOR)).toBe('');
     expect(toStoredInstructions('', EDITOR)).toBe('');
+  });
+
+  it('keeps image-only instructions', () => {
+    expect(toStoredInstructions(`<p><img src="${EDITOR}/img-0123456789abcdef.png"></p>`, EDITOR)).toBe(
+      '<p><img src="img-0123456789abcdef.png"></p>'
+    );
+  });
+
+  it('does not throw on malformed escapes in pasted preview URLs', () => {
+    expect(toStoredInstructions(`<img src="${EDITOR}/bad%.png" alt="x">`, EDITOR)).toBe(
+      '<img src="bad%.png" alt="x">'
+    );
   });
 });
 

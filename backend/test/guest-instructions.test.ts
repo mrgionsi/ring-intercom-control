@@ -5,13 +5,27 @@ import path from 'path';
 import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 
-vi.mock('../src/db.js', () => ({
-  getGuestLinkByToken: vi.fn(async (token: string) => {
-    if (token === 'valid-token') return { token, disabled: 0, userId: 7 };
-    if (token === 'disabled-token') return { token, disabled: 1, userId: 7 };
-    return null;
-  })
-}));
+vi.mock('../src/db.js', () => {
+  const active = {
+    startsAt: '2000-01-01T00:00:00Z',
+    expiresAt: '2999-01-01T00:00:00Z',
+    maxUses: null,
+    uses: 0,
+    userId: 7
+  };
+  const links: Record<string, object> = {
+    'valid-token': { ...active, disabled: 0 },
+    'disabled-token': { ...active, disabled: 1 },
+    'scheduled-token': { ...active, disabled: 0, startsAt: '2998-01-01T00:00:00Z' },
+    'expired-token': { ...active, disabled: 0, expiresAt: '2001-01-01T00:00:00Z' },
+    'used-up-token': { ...active, disabled: 0, maxUses: 2, uses: 2 }
+  };
+  return {
+    getGuestLinkByToken: vi.fn(async (token: string) =>
+      links[token] ? { token, ...links[token] } : null
+    )
+  };
+});
 vi.mock('../src/ring.js', () => ({ unlockIntercomForUser: vi.fn() }));
 
 import {
@@ -176,10 +190,17 @@ describe('guest instructions routes', () => {
     expect(await res.json()).toEqual({ lang: 'en', html: '<p>Hello</p>' });
   });
 
-  it('returns 404 for unknown or disabled tokens', async () => {
+  it('serves instructions before the link starts', async () => {
     vi.stubEnv('GUEST_INSTRUCTIONS_DIR', dir);
     writeLang('en', '<p>Hello</p>');
-    for (const token of ['nope', 'disabled-token']) {
+    const res = await fetch(`${baseUrl}/api/guest/scheduled-token/instructions?lang=en`);
+    expect(res.status).toBe(200);
+  });
+
+  it('returns 404 for unknown, disabled, expired and used-up tokens', async () => {
+    vi.stubEnv('GUEST_INSTRUCTIONS_DIR', dir);
+    writeLang('en', '<p>Hello</p>');
+    for (const token of ['nope', 'disabled-token', 'expired-token', 'used-up-token']) {
       const res = await fetch(`${baseUrl}/api/guest/${token}/instructions?lang=en`);
       expect(res.status).toBe(404);
       const asset = await fetch(`${baseUrl}/api/guest/${token}/instructions/assets/images/door.jpg`);

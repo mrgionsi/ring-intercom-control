@@ -294,7 +294,7 @@ selector.
 The easiest way is the **Guest page instructions** section on the **Links**
 page: pick a language, write with the toolbar (headings, bold, bulleted and
 numbered lists, links, images uploaded from your device) and save. Each account
-has its own text, stored on the backend data volume (`/data/guest-instructions`).
+has its own text, stored on the backend data volume (`/data/guest-instructions-data`).
 
 As a fallback (for example a default for all accounts), they can also come from
 plain HTML files in the folder set by
@@ -316,7 +316,8 @@ from the example:
 
 ```bash
 cd docker-compose
-cp -r ../examples/guest-instructions ./guest-instructions
+mkdir -p guest-instructions
+cp -R ../examples/guest-instructions/. guest-instructions/
 chmod -R a+rX guest-instructions
 ```
 

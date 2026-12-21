@@ -44,10 +44,14 @@ Pasted content is cleaned up the same way as files (see
 guest links.
 
 The text and uploaded images are stored on the backend's data volume, under
-`guest-instructions/users/<account id>/` next to the database (in Docker:
-`/data/guest-instructions`). Set `GUEST_INSTRUCTIONS_DATA_DIR` to store them
-elsewhere. They use the same file names as the folder below, so you can also
+`guest-instructions-data/users/<account id>/` next to the database (in Docker:
+`/data/guest-instructions-data`). Set `GUEST_INSTRUCTIONS_DATA_DIR` to store
+them elsewhere, but never in the same folder as `GUEST_INSTRUCTIONS_DIR`. They use the same file names as the folder below, so you can also
 back them up or copy them as files.
+
+Guests see the instructions while their link is valid and also before it starts,
+so they can find their way in advance. Once a link expires, is used up or is
+disabled, its guest page no longer shows them.
 
 The language fallback is the same as for files. The guest page looks through
 the link owner's text from the app first, then the mounted folder.
@@ -153,7 +157,8 @@ To get started, copy the example and edit it:
 
 ```bash
 cd docker-compose
-cp -r ../examples/guest-instructions ./guest-instructions
+mkdir -p guest-instructions
+cp -R ../examples/guest-instructions/. guest-instructions/
 ```
 
 The backend container runs as a non-root user, so the files must be readable by
@@ -169,5 +174,6 @@ Create `backend/guest-instructions/` (ignored by git), or set
 `GUEST_INSTRUCTIONS_DIR` in `backend/.env` to any folder:
 
 ```bash
-cp -r examples/guest-instructions backend/guest-instructions
+mkdir -p backend/guest-instructions
+cp -R examples/guest-instructions/. backend/guest-instructions/
 ```

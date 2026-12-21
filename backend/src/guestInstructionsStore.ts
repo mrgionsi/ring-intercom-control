@@ -6,8 +6,9 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from 'fs/promises';
  * Guest instructions edited in the web UI (Guest Links page).
  *
  * Each host account gets its own folder under a writable data directory
- * (`GUEST_INSTRUCTIONS_DATA_DIR`, default `guest-instructions` next to
- * `DB_PATH`, i.e. `/data/guest-instructions` in the backend container):
+ * (`GUEST_INSTRUCTIONS_DATA_DIR`, default `guest-instructions-data` next to
+ * `DB_PATH`, i.e. `/data/guest-instructions-data` in the backend container;
+ * deliberately different from the host-mounted `GUEST_INSTRUCTIONS_DIR`):
  *
  *   users/<userId>/<lang>.html   one file per language, same names and
  *                                fallback as the host-mounted folder
@@ -54,7 +55,12 @@ export function getManagedInstructionsRoot(): string {
   const configured = process.env.GUEST_INSTRUCTIONS_DATA_DIR?.trim();
   if (configured) return path.resolve(configured);
   const dbPath = path.resolve(process.env.DB_PATH?.trim() || './data.db');
-  return path.join(path.dirname(dbPath), 'guest-instructions');
+  return path.join(path.dirname(dbPath), 'guest-instructions-data');
+}
+
+/** Folder holding every account's subfolder. */
+export function getManagedUsersDir(root: string = getManagedInstructionsRoot()): string {
+  return path.join(root, 'users');
 }
 
 export function getUserInstructionsDir(
@@ -64,7 +70,7 @@ export function getUserInstructionsDir(
   if (!Number.isInteger(userId) || userId <= 0) {
     throw new Error('Invalid user id');
   }
-  return path.join(root, 'users', String(userId));
+  return path.join(getManagedUsersDir(root), String(userId));
 }
 
 async function readIfExists(filePath: string): Promise<string | null> {

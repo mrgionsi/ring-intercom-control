@@ -11,7 +11,8 @@ const indexFilePath = normalize(join(distDir, 'index.html'));
 const assetsDir = normalize(join(distDir, 'assets'));
 const backendUrl = (process.env.BACKEND_URL || '').replace(/\/+$/, '');
 const proxyTimeoutMs = Number(process.env.PROXY_TIMEOUT_MS || 15000);
-const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES || 1_048_576);
+// 6 MiB: room for 5 MB image uploads from the guest instructions editor.
+const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES || 6_291_456);
 const httpsPort = Number(process.env.HTTPS_PORT || 8443);
 const redirectHttp = isTruthy(process.env.SSL_REDIRECT_HTTP);
 // Port the browser uses for HTTPS (the host side of the port mapping).
@@ -24,7 +25,9 @@ const hopByHopHeaders = new Set([
   'te',
   'trailers',
   'transfer-encoding',
-  'upgrade'
+  'upgrade',
+  // Not supported by fetch(); clients such as curl send it for large uploads.
+  'expect'
 ]);
 
 const contentTypes = {

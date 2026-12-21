@@ -38,6 +38,10 @@ export default function GuestInstructionsEditor() {
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // While saving or uploading, the document must not change underneath:
+  // language switching, Discard and Delete wait until it is done.
+  const busy = saving || uploading;
+  const langRef = useRef<EditorLanguage>('en');
   const editorRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -70,6 +74,7 @@ export default function GuestInstructionsEditor() {
   }, []);
 
   useEffect(() => {
+    langRef.current = lang;
     if (!loading) loadIntoEditor(languages[lang]);
   }, [lang, loading]);
 
@@ -142,10 +147,13 @@ export default function GuestInstructionsEditor() {
 
   const handleImageFile = async (file: File | undefined) => {
     if (!file) return;
+    const uploadLang = lang;
     setError(null);
     setUploading(true);
     try {
       const { name } = await apiUpload<{ name: string }>('/api/guest-instructions/images', file);
+      // Never drop the image into a different language's text.
+      if (langRef.current !== uploadLang) return;
       const alt = window.prompt(t('guest_instructions.image_alt_prompt'), '') ?? '';
       exec(
         'insertHTML',
@@ -171,15 +179,16 @@ export default function GuestInstructionsEditor() {
   };
 
   const persist = async (html: string, successMessage: string) => {
+    const saveLang = lang;
     setSaving(true);
     setError(null);
     try {
-      await apiFetch(`/api/guest-instructions/${lang}`, {
+      await apiFetch(`/api/guest-instructions/${saveLang}`, {
         method: 'PUT',
         body: JSON.stringify({ html })
       });
-      setLanguages((prev) => ({ ...prev, [lang]: html || null }));
-      loadIntoEditor(html || null);
+      setLanguages((prev) => ({ ...prev, [saveLang]: html || null }));
+      if (langRef.current === saveLang) loadIntoEditor(html || null);
       showMessage(successMessage);
     } catch (err: any) {
       setError(err?.message || t('guest_instructions.save_failed'));
@@ -189,17 +198,19 @@ export default function GuestInstructionsEditor() {
   };
 
   const handleSave = () => {
+    if (busy) return;
     const html = toStoredInstructions(editorRef.current?.innerHTML ?? '', EDITOR_IMAGE_BASE);
     void persist(html, t('guest_instructions.saved'));
   };
 
   const handleClear = () => {
+    if (busy) return;
     if (!window.confirm(t('guest_instructions.clear_confirm'))) return;
     void persist('', t('guest_instructions.cleared'));
   };
 
   const switchLanguage = (next: EditorLanguage) => {
-    if (next === lang) return;
+    if (next === lang || busy) return;
     if (dirty && !window.confirm(t('guest_instructions.unsaved_confirm'))) return;
     setLang(next);
   };
@@ -215,7 +226,7 @@ export default function GuestInstructionsEditor() {
       aria-label={label}
       onMouseDown={keepSelection}
       onClick={onClick}
-      disabled={loading || saving}
+      disabled={loading || busy}
     >
       {content}
     </button>
@@ -238,6 +249,7 @@ export default function GuestInstructionsEditor() {
             aria-selected={code === lang}
             className={`editor-lang ${code === lang ? 'active' : ''}`}
             onClick={() => switchLanguage(code)}
+            disabled={busy && code !== lang}
           >
             {languageLabel(code)}
             {languages[code] ? (
@@ -305,7 +317,7 @@ export default function GuestInstructionsEditor() {
           type="button"
           className="btn nav-link"
           onClick={handleSave}
-          disabled={loading || saving || !dirty}
+          disabled={loading || busy || !dirty}
         >
           <Icon name="save" />
           {saving ? t('guest_instructions.saving') : t('guest_instructions.save')}
@@ -314,7 +326,7 @@ export default function GuestInstructionsEditor() {
           type="button"
           className="btn ghost nav-link"
           onClick={() => loadIntoEditor(languages[lang])}
-          disabled={loading || saving || !dirty}
+          disabled={loading || busy || !dirty}
         >
           <Icon name="cancel" />
           {t('guest_instructions.discard')}
@@ -323,7 +335,7 @@ export default function GuestInstructionsEditor() {
           type="button"
           className="btn danger nav-link"
           onClick={handleClear}
-          disabled={loading || saving || !languages[lang]}
+          disabled={loading || busy || !languages[lang]}
         >
           <Icon name="trash" />
           {t('guest_instructions.clear')}

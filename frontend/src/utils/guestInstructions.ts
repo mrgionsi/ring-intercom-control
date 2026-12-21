@@ -32,9 +32,26 @@ export function isRelativeUrl(url: string): boolean {
   return trimmed !== '' && !NON_RELATIVE_URL.test(trimmed);
 }
 
+/** Decode a URL path segment, or return it unchanged if its escapes are malformed. */
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/**
+ * Resolve a relative path against the asset route. Existing percent escapes
+ * are kept (`gate%201.png` and `gate 1.png` give the same URL).
+ */
 export function toAssetUrl(url: string, assetBase: string): string {
   const cleaned = url.trim().replace(/^(?:\.\/)+/, '');
-  return `${assetBase.replace(/\/+$/, '')}/${encodeURI(cleaned)}`;
+  const encoded = cleaned
+    .split('/')
+    .map((segment) => encodeURIComponent(safeDecode(segment)))
+    .join('/');
+  return `${assetBase.replace(/\/+$/, '')}/${encoded}`;
 }
 
 /**
@@ -93,7 +110,12 @@ export function toStoredInstructions(html: string, editorBase: string): string {
     if (!attr) return;
     const value = element.getAttribute(attr);
     if (value && value.startsWith(prefix)) {
-      element.setAttribute(attr, decodeURI(value.slice(prefix.length)));
+      const stored = value
+        .slice(prefix.length)
+        .split('/')
+        .map(safeDecode)
+        .join('/');
+      element.setAttribute(attr, stored);
     }
     if (element.tagName === 'IMG' && element.getAttribute('loading') === 'lazy') {
       element.removeAttribute('loading');
@@ -102,9 +124,13 @@ export function toStoredInstructions(html: string, editorBase: string): string {
   const cleaned = purifier
     .sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR, ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false })
     .trim();
-  // An editor left with only empty paragraphs or line breaks counts as empty.
-  const text = cleaned.replace(/<br\s*\/?>|<\/?(p|div)>|&nbsp;|\s/gi, '');
-  return text ? cleaned : '';
+  // An editor left with only empty paragraphs or line breaks counts as empty,
+  // whatever attributes those elements carry; images count as content.
+  const probe = document.createElement('template');
+  probe.innerHTML = cleaned;
+  const hasText = (probe.content.textContent ?? '').replace(/\u00a0/g, ' ').trim() !== '';
+  const hasMedia = probe.content.querySelector('img, hr, table') !== null;
+  return hasText || hasMedia ? cleaned : '';
 }
 
 /**

@@ -27,7 +27,9 @@ const mountPrefixByFile = {
 };
 
 const routeRegex =
-  /\/\*\*([\s\S]*?)\*\/\s*(?:router|app)\.(get|post|put|patch|delete)\(\s*['"`]([^'"`]+)['"`]/g;
+  // The comment body may not contain `*/`, so a doc comment on a helper
+  // function is never merged into the next route's comment.
+  /\/\*\*((?:(?!\*\/)[\s\S])*?)\*\/\s*(?:router|app)\.(get|post|put|patch|delete)\(\s*['"`]([^'"`]+)['"`]/g;
 
 function parseCommentBlock(block) {
   const lines = block
@@ -86,6 +88,8 @@ function inferExampleValue(fieldName) {
 
 function buildBodyExample(bodyTag) {
   if (!bodyTag) return null;
+  // Raw (non-JSON) bodies such as file uploads have no JSON example.
+  if (/^raw\b/i.test(bodyTag.trim())) return null;
   const fields = bodyTag
     .split(',')
     .map((f) => f.trim())

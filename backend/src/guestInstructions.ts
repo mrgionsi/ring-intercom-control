@@ -104,7 +104,8 @@ export async function loadGuestInstructions(
  */
 export async function resolveGuestAsset(
   requested: unknown,
-  dir: string = getGuestInstructionsDir()
+  dir: string = getGuestInstructionsDir(),
+  excludeDir?: string
 ): Promise<{ filePath: string; contentType: string } | null> {
   if (typeof requested !== 'string' || !requested || requested.includes('\0')) {
     return null;
@@ -127,7 +128,18 @@ export async function resolveGuestAsset(
   // Refuse symlinks that point outside the instructions directory.
   const [realRoot, realFile] = await Promise.all([realpath(root), realpath(filePath)]);
   if (!realFile.startsWith(`${realRoot}${path.sep}`)) return null;
+  if (excludeDir && (await isInside(realFile, excludeDir))) return null;
   return { filePath: realFile, contentType };
+}
+
+async function isInside(filePath: string, dir: string): Promise<boolean> {
+  let realDir: string;
+  try {
+    realDir = await realpath(dir);
+  } catch {
+    realDir = path.resolve(dir);
+  }
+  return filePath === realDir || filePath.startsWith(`${realDir}${path.sep}`);
 }
 
 /** True for `/<token>/instructions` and `/<token>/instructions/assets/...`. */

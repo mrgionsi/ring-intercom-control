@@ -7,7 +7,17 @@ import type { Server } from 'http';
 
 vi.mock('../src/db.js', () => ({
   getGuestLinkByToken: vi.fn(async (token: string) =>
-    token === 'owner7-token' ? { token, disabled: 0, userId: 7 } : null
+    token === 'owner7-token'
+      ? {
+          token,
+          disabled: 0,
+          userId: 7,
+          startsAt: '2000-01-01T00:00:00Z',
+          expiresAt: '2999-01-01T00:00:00Z',
+          maxUses: null,
+          uses: 0
+        }
+      : null
   )
 }));
 vi.mock('../src/ring.js', () => ({ unlockIntercomForUser: vi.fn() }));
@@ -49,10 +59,16 @@ beforeEach(() => {
 });
 
 describe('managed instructions root', () => {
-  it('defaults to guest-instructions next to DB_PATH', () => {
+  it('defaults to guest-instructions-data next to DB_PATH', () => {
     vi.stubEnv('GUEST_INSTRUCTIONS_DATA_DIR', '');
     vi.stubEnv('DB_PATH', '/data/data.db');
-    expect(getManagedInstructionsRoot()).toBe(path.resolve('/data/guest-instructions'));
+    expect(getManagedInstructionsRoot()).toBe(path.resolve('/data/guest-instructions-data'));
+  });
+
+  it('does not overlap the host folder with the local defaults', () => {
+    vi.stubEnv('GUEST_INSTRUCTIONS_DATA_DIR', '');
+    vi.stubEnv('DB_PATH', './data.db');
+    expect(getManagedInstructionsRoot()).not.toBe(path.resolve('./guest-instructions'));
   });
 
   it('rejects invalid user ids', () => {
@@ -202,5 +218,41 @@ describe('editor and guest routes', () => {
     res = await fetch(`${baseUrl}/api/guest/owner7-token/instructions?lang=es`);
     expect(await res.json()).toEqual({ lang: 'default', html: '<p>From editor</p>' });
     expect(existsSync(path.join(root, 'users', '7', 'default.html'))).toBe(true);
+  });
+});
+
+describe('overlapping storage folders', () => {
+  let server: Server;
+  let baseUrl: string;
+
+  beforeAll(async () => {
+    const express = (await import('express')).default;
+    const guestRoutes = (await import('../src/routes/guest.js')).default;
+    const app = express();
+    app.use('/api', guestRoutes);
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => resolve());
+    });
+    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it("never serves another account's images through the host fallback", async () => {
+    // Misconfiguration: both folders point at the same place.
+    vi.stubEnv('GUEST_INSTRUCTIONS_DATA_DIR', mounted);
+    vi.stubEnv('GUEST_INSTRUCTIONS_DIR', mounted);
+    const otherImage = await saveUserImage(8, PNG, 'image/png', mounted);
+    const res = await fetch(
+      `${baseUrl}/api/guest/owner7-token/instructions/assets/users/8/${otherImage}`
+    );
+    expect(res.status).toBe(404);
+    // Normal host assets still work.
+    expect(
+      (await fetch(`${baseUrl}/api/guest/owner7-token/instructions/assets/door.png`)).status
+    ).toBe(200);
+    rmSync(path.join(mounted, 'users'), { recursive: true, force: true });
   });
 });

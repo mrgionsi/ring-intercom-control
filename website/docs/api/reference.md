@@ -231,16 +231,6 @@ Upload an image for the guest page instructions (raw request body).
 
 - Access: `Authenticated`
 - Body: `raw image bytes; Content-Type image/png, image/jpeg, image/gif or image/webp (max 5 MB)`
-
-Body example:
-
-```json
-{
-  "raw image bytes; Content-Type image/png": "string",
-  "image/jpeg": "string",
-  "image/gif or image/webp (max 5 MB)": "string"
-}
-```
 - Success: `200 { name }`
 - Errors:
   - `400 Unsupported, empty, mismatched or too large image`
@@ -377,17 +367,17 @@ Resolve a public guest link and return current validity state.
 
 Check-in instructions for a guest link: the link owner's instructions from the Guest Links editor, else the host-mounted files. Language fallback: requested, base language, `default.html`, then `en.html`. The HTML is returned raw; the frontend sanitizes it before rendering.
 
-- Access: `Public (valid guest token)`
+- Access: `Public (guest token that is valid or not started yet)`
 - Success: `200 { lang, html } (both null when no file exists)`
 - Errors:
-  - `404 Link not found`
+  - `404 Link not found, disabled, expired or used up`
 - Source: `backend/src/routes/guest.ts`
 
 ## `GET /api/guest/:token/instructions/assets/*`
 
 Image (or PDF) referenced by the guest instructions: the link owner's uploaded images first, then the host-mounted instructions directory.
 
-- Access: `Public (valid guest token)`
+- Access: `Public (guest token that is valid or not started yet)`
 - Success: `200 file contents`
 - Errors:
   - `404 Link or file not found`

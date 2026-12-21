@@ -138,6 +138,7 @@
   },
   "guest": {
     "title": "Gästezugang",
+    "instructions": "Check-in-Anleitung",
     "welcome": "Willkommen! Verwende den Button zum Entriegeln.",
     "starts": "Start",
     "expires": "Läuft ab",

@@ -138,6 +138,7 @@
   },
   "guest": {
     "title": "Guest Access",
+    "instructions": "Check-in instructions",
     "welcome": "Welcome! Use the button below to unlock.",
     "starts": "Starts",
     "expires": "Expires",

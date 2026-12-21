@@ -6,6 +6,7 @@ const sidebars: SidebarsConfig = {
     'architecture',
     'deployment',
     'environment',
+    'guest-instructions',
     {
       type: 'category',
       label: 'API',

@@ -585,6 +585,76 @@ textarea {
   font: inherit;
 }
 
+.guest-instructions {
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #dce9e9;
+  border-radius: 12px;
+  background: #f8fcfc;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.guest-instructions > :first-child {
+  margin-top: 0;
+}
+
+.guest-instructions > :last-child {
+  margin-bottom: 0;
+}
+
+.guest-instructions h1,
+.guest-instructions h2,
+.guest-instructions h3,
+.guest-instructions h4 {
+  color: var(--accent-dark);
+  line-height: 1.25;
+  margin: 14px 0 6px;
+}
+
+.guest-instructions h1 { font-size: 22px; }
+.guest-instructions h2 { font-size: 19px; }
+.guest-instructions h3 { font-size: 17px; }
+
+.guest-instructions ul,
+.guest-instructions ol {
+  padding-left: 22px;
+}
+
+.guest-instructions a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.guest-instructions img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin: 8px 0;
+}
+
+.guest-instructions figure {
+  margin: 8px 0;
+}
+
+.guest-instructions figcaption {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.guest-instructions table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.guest-instructions th,
+.guest-instructions td {
+  border: 1px solid #dce9e9;
+  padding: 6px 8px;
+  text-align: left;
+}
+
 .guest-status-row {
   display: flex;
   justify-content: space-between;

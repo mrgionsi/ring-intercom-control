@@ -20,6 +20,7 @@ import { unlockIntercomForUser } from '../ring.js';
 import { validateGuestLinkCreateInput } from '../guestLinkValidation.js';
 import { validateGuestLinkExpiresAtUpdate } from '../guestLinkEditValidation.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { loadGuestInstructions, resolveGuestAsset } from '../guestInstructions.js';
 
 const router = Router();
 
@@ -253,6 +254,51 @@ router.get('/guest/:token', asyncHandler(async (req, res) => {
     valid: !invalidDates && !notActiveYet && !expired && !maxedOut,
     state
   });
+}));
+
+/**
+ * Host-editable check-in instructions for a guest link, in the requested
+ * language with fallback to the base language, `default.html`, then `en.html`.
+ * The HTML is returned raw; the frontend sanitizes it before rendering.
+ * @api GET /api/guest/:token/instructions?lang=it
+ * @access Public (valid guest token)
+ * @success 200 { lang, html } (both null when no file exists)
+ * @error 404 Link not found
+ */
+router.get('/guest/:token/instructions', asyncHandler(async (req, res) => {
+  const link = await getGuestLinkByToken(req.params.token);
+  if (!link || link.disabled) {
+    return res.status(404).json({ error: 'Link not found' });
+  }
+  const instructions = await loadGuestInstructions(req.query.lang);
+  res.set('Cache-Control', 'no-store');
+  res.json(instructions);
+}));
+
+/**
+ * Image (or PDF) referenced by the guest instructions, served from the
+ * instructions directory.
+ * @api GET /api/guest/:token/instructions/assets/*
+ * @access Public (valid guest token)
+ * @success 200 file contents
+ * @error 404 Link or file not found
+ */
+router.get('/guest/:token/instructions/assets/*', asyncHandler(async (req, res) => {
+  const link = await getGuestLinkByToken(req.params.token);
+  if (!link || link.disabled) {
+    return res.status(404).json({ error: 'Link not found' });
+  }
+  const asset = await resolveGuestAsset((req.params as Record<string, string>)[0]);
+  if (!asset) {
+    return res.status(404).json({ error: 'File not found' });
+  }
+  res.set({
+    'Content-Type': asset.contentType,
+    'Cache-Control': 'private, max-age=300',
+    // Assets are opened directly by URL too: never let them run scripts.
+    'Content-Security-Policy': "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox"
+  });
+  res.sendFile(asset.filePath);
 }));
 
 /**

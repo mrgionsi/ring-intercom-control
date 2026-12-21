@@ -315,6 +315,26 @@ Resolve a public guest link and return current validity state.
   - `404 Link not found`
 - Source: `backend/src/routes/guest.ts`
 
+## `GET /api/guest/:token/instructions?lang=it`
+
+Host-editable check-in instructions for a guest link, in the requested language with fallback to the base language, `default.html`, then `en.html`. The HTML is returned raw; the frontend sanitizes it before rendering.
+
+- Access: `Public (valid guest token)`
+- Success: `200 { lang, html } (both null when no file exists)`
+- Errors:
+  - `404 Link not found`
+- Source: `backend/src/routes/guest.ts`
+
+## `GET /api/guest/:token/instructions/assets/*`
+
+Image (or PDF) referenced by the guest instructions, served from the instructions directory.
+
+- Access: `Public (valid guest token)`
+- Success: `200 file contents`
+- Errors:
+  - `404 Link or file not found`
+- Source: `backend/src/routes/guest.ts`
+
 ## `POST /api/guest/:token/unlock`
 
 Unlock via public guest token if link is currently valid.

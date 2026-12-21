@@ -45,6 +45,9 @@ These variables are read by `docker-compose/docker-compose.yml`.
   - Required; bcrypt hash for bootstrap admin password
 - `CLIENT_ORIGIN`
   - Allowed browser origin for CORS (for example `http://localhost:5173`)
+- `GUEST_INSTRUCTIONS_DIR`
+  - Folder with the guest check-in instructions inside the backend container (Compose: `/app/guest-instructions`, bind-mounted read-only from `docker-compose/guest-instructions`)
+  - See [Guest Check-in Instructions](./guest-instructions)
 
 ### Frontend runtime (compose-provided)
 
@@ -77,6 +80,7 @@ Backend process variables and defaults:
 - `DB_PATH` (default: `./data.db`)
 - `SESSION_DB_FILE` (default: `session.db`)
 - `UNLOCK_EVENTS_MAX` (default: `10000`; must be a positive integer)
+- `GUEST_INSTRUCTIONS_DIR` (default: `./guest-instructions`; folder with `<lang>.html` guest instructions and their images, see [Guest Check-in Instructions](./guest-instructions))
 
 ## Frontend browser app (`frontend/src/api.ts`)
 

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useParams } from 'react-router-dom';
-import { apiFetch } from '../api';
+import { API_BASE, apiFetch } from '../api';
+import { sanitizeGuestInstructions } from '../utils/guestInstructions';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../utils/dateTime';
 import type { GuestLinkStatus } from './guestLinkStatus';
@@ -17,6 +18,11 @@ type GuestStatus = {
   uses: number;
   valid: boolean;
   state: GuestLinkStatus;
+};
+
+type GuestInstructionsResponse = {
+  lang: string | null;
+  html: string | null;
 };
 
 function clearTimeoutRef(ref: { current: ReturnType<typeof setTimeout> | null }) {
@@ -35,6 +41,7 @@ export default function Guest() {
   const [loading, setLoading] = useState(false);
   const [unlockSuccess, setUnlockSuccess] = useState(false);
   const [slideValue, setSlideValue] = useState(0);
+  const [instructionsHtml, setInstructionsHtml] = useState<string | null>(null);
   const unlockInProgressRef = useRef(false);
   const unlockTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messageTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -111,6 +118,32 @@ export default function Guest() {
     .toLowerCase()
     .split('-')[0];
 
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    const encodedToken = encodeURIComponent(token);
+    apiFetch<GuestInstructionsResponse>(
+      `/api/guest/${encodedToken}/instructions?lang=${encodeURIComponent(currentLanguage)}`
+    )
+      .then((data) => {
+        if (cancelled) return;
+        setInstructionsHtml(data.html ?? null);
+      })
+      .catch(() => {
+        // Instructions are optional: hide the section on any error.
+        if (!cancelled) setInstructionsHtml(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, currentLanguage]);
+
+  const sanitizedInstructions = useMemo(() => {
+    if (!token || !instructionsHtml) return '';
+    const assetBase = `${API_BASE}/api/guest/${encodeURIComponent(token)}/instructions/assets`;
+    return sanitizeGuestInstructions(instructionsHtml, assetBase).trim();
+  }, [token, instructionsHtml]);
+
   const handleSlideChange = async (nextValue: number) => {
     setSlideValue(nextValue);
     if (!canUnlock) {
@@ -166,6 +199,14 @@ export default function Guest() {
             </select>
           </div>
         </div>
+        {status && sanitizedInstructions ? (
+          <section
+            className="guest-instructions"
+            aria-label={t('guest.instructions')}
+            // Sanitized with DOMPurify in sanitizeGuestInstructions.
+            dangerouslySetInnerHTML={{ __html: sanitizedInstructions }}
+          />
+        ) : null}
         {status ? (
           <>
             <div className="guest-status-row">

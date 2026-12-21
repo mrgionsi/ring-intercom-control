@@ -9,3 +9,6 @@ backend/session.db
 security-audit-report-*.txt
 frontend/playwright-report
 frontend/test-results
+# Host-specific guest instructions (start from examples/guest-instructions)
+backend/guest-instructions/
+docker-compose/guest-instructions/

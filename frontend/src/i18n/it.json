@@ -138,6 +138,7 @@
   },
   "guest": {
     "title": "Accesso Ospiti",
+    "instructions": "Istruzioni per il check-in",
     "welcome": "Benvenuto! Usa il pulsante per sbloccare.",
     "starts": "Valido da",
     "expires": "Scade",

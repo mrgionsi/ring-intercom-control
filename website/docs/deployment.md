@@ -42,6 +42,9 @@ Notes:
 - Set `TRUST_PROXY=0` when the backend is not behind a reverse proxy or `TRUST_PROXY=1` if you run backend behind proxy (i.e. Traefik)
 - If you paste `ADMIN_PASSWORD_HASH` directly into Compose YAML, escape each
   `$` as `$$`.
+- Guest check-in instructions are read from `docker-compose/guest-instructions`,
+  mounted read-only into the backend. See
+  [Guest Check-in Instructions](./guest-instructions).
 
 ## Deploy via Portainer
 

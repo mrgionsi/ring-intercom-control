@@ -138,6 +138,7 @@
   },
   "guest": {
     "title": "Acceso de Invitados",
+    "instructions": "Instrucciones de check-in",
     "welcome": "¡Bienvenido! Usa el botón para desbloquear.",
     "starts": "Desde",
     "expires": "Expira",

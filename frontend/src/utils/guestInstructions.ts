@@ -1,0 +1,79 @@
+import DOMPurify from 'dompurify';
+
+/**
+ * Sanitizer for the host-editable guest instructions (guest-instructions/<lang>.html).
+ *
+ * Only presentational markup survives: headings, paragraphs, lists, links,
+ * images, tables and a few inline tags. Scripts, styles, event handlers,
+ * forms, iframes and `javascript:` URLs are removed. Relative image and link
+ * URLs are rewritten to the backend's asset route for the guest link, so hosts
+ * can write `<img src="front-door.jpg">` next to their HTML file.
+ */
+
+export const ALLOWED_TAGS = [
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'p', 'br', 'hr', 'div', 'span', 'section', 'blockquote', 'pre', 'code',
+  'strong', 'b', 'em', 'i', 'u', 's', 'small', 'mark', 'sub', 'sup',
+  'ul', 'ol', 'li', 'dl', 'dt', 'dd',
+  'a', 'img', 'figure', 'figcaption',
+  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
+  'details', 'summary'
+];
+
+export const ALLOWED_ATTR = [
+  'href', 'src', 'alt', 'title', 'width', 'height', 'loading',
+  'colspan', 'rowspan', 'open', 'start', 'reversed', 'class'
+];
+
+const NON_RELATIVE_URL = /^(?:[a-z][a-z0-9+.-]*:|\/|#|\?)/i;
+
+export function isRelativeUrl(url: string): boolean {
+  const trimmed = url.trim();
+  return trimmed !== '' && !NON_RELATIVE_URL.test(trimmed);
+}
+
+export function toAssetUrl(url: string, assetBase: string): string {
+  const cleaned = url.trim().replace(/^(?:\.\/)+/, '');
+  return `${assetBase.replace(/\/+$/, '')}/${encodeURI(cleaned)}`;
+}
+
+/**
+ * Sanitize host-provided instructions HTML.
+ * @param html raw file contents
+ * @param assetBase URL that relative `src`/`href` values are resolved against,
+ *   e.g. `/api/guest/<token>/instructions/assets`
+ */
+export function sanitizeGuestInstructions(html: string, assetBase: string): string {
+  const purifier = DOMPurify(window);
+  purifier.addHook('afterSanitizeAttributes', (node) => {
+    const element = node as Element;
+    if (element.tagName === 'IMG') {
+      const src = element.getAttribute('src');
+      if (src && isRelativeUrl(src)) {
+        element.setAttribute('src', toAssetUrl(src, assetBase));
+      }
+      if (!element.hasAttribute('loading')) {
+        element.setAttribute('loading', 'lazy');
+      }
+    }
+    if (element.tagName === 'A') {
+      const href = element.getAttribute('href');
+      const relative = Boolean(href && isRelativeUrl(href));
+      if (href && relative) {
+        element.setAttribute('href', toAssetUrl(href, assetBase));
+      }
+      // Web pages and asset files open in a new tab; tel:, mailto: and
+      // in-page anchors keep their default behaviour.
+      if (href && (relative || /^https?:/i.test(href.trim()))) {
+        element.setAttribute('target', '_blank');
+        element.setAttribute('rel', 'noopener noreferrer');
+      }
+    }
+  });
+  return purifier.sanitize(html, {
+    ALLOWED_TAGS,
+    ALLOWED_ATTR,
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false
+  });
+}

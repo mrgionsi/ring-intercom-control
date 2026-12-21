@@ -13,6 +13,7 @@ import { mkdirSync } from 'fs';
 import { config } from './config.js';
 import { initDb } from './db.js';
 import { getRateLimits, loadRateLimits } from './rateLimits.js';
+import { isGuestInstructionsPath } from './guestInstructions.js';
 import adminRoutes from './routes/admin.js';
 import ringRoutes from './routes/ring.js';
 import guestRoutes from './routes/guest.js';
@@ -141,7 +142,17 @@ export async function createApp() {
   const guestLimiter = rateLimit({
     windowMs: 60_000,
     max: () => getRateLimits().guestPerMinute,
-    message: { error: 'Too many guest requests, try again soon.' }
+    message: { error: 'Too many guest requests, try again soon.' },
+    // Instructions and their images have their own, looser limit so that a
+    // page with several photos cannot use up the guest's unlock budget.
+    skip: (req) => isGuestInstructionsPath(req.path)
+  });
+
+  const guestInstructionsLimiter = rateLimit({
+    windowMs: 60_000,
+    max: 300,
+    message: { error: 'Too many guest requests, try again soon.' },
+    skip: (req) => !isGuestInstructionsPath(req.path)
   });
 
   const authLimiter = rateLimit({
@@ -151,6 +162,7 @@ export async function createApp() {
   });
 
   app.use('/api/guest', guestLimiter);
+  app.use('/api/guest', guestInstructionsLimiter);
   app.use('/api/ring', authLimiter);
   app.use('/api/guest-links', authLimiter);
 

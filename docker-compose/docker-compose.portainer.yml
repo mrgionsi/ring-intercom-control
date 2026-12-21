@@ -13,10 +13,14 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?set ADMIN_PASSWORD_HASH in Portainer env or .env}
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:-https://intercom.srv.home.gionsi.me}
+      GUEST_INSTRUCTIONS_DIR: /app/guest-instructions
     networks:
       - ring-intercom
     volumes:
       - ring-intercom-data:/data
+      # Optional guest check-in instructions: bind an absolute host folder
+      # containing <lang>.html files and images (see examples/guest-instructions).
+      # - /srv/ring-intercom/guest-instructions:/app/guest-instructions:ro
     healthcheck:
       test:
         [

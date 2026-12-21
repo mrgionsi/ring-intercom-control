@@ -16,6 +16,7 @@
     "security:check": "npm audit --production"
   },
   "dependencies": {
+    "dompurify": "^3.5.2",
     "i18next": "^27.2.15",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

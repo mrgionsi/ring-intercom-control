@@ -1,6 +1,5 @@
-import sqlite3 from 'sqlite3';
-import { open, Database } from 'sqlite';
 import { config } from './config.js';
+import { openSqlClient, type DbOptions, type SqlClient } from './dbClient.js';
 
 export type GuestLink = {
   id: number;
@@ -85,29 +84,31 @@ export type User = {
   created_at: string;
 };
 
-let db: Database<sqlite3.Database, sqlite3.Statement> | null = null;
+let db: SqlClient | null = null;
 const GUEST_LINK_COLUMNS = `
   id,
   token,
   label,
-  ring_account_id AS ringAccountId,
-  intercom_id AS intercomId,
-  user_id AS userId,
-  starts_at AS startsAt,
-  expires_at AS expiresAt,
-  max_uses AS maxUses,
+  ring_account_id AS "ringAccountId",
+  intercom_id AS "intercomId",
+  user_id AS "userId",
+  starts_at AS "startsAt",
+  expires_at AS "expiresAt",
+  max_uses AS "maxUses",
   uses,
   disabled,
-  created_at AS createdAt
+  created_at AS "createdAt"
 `;
 
-export async function initDb(): Promise<void> {
-  db = await open({
-    filename: config.DB_PATH,
-    driver: sqlite3.Database
-  });
+/** Connection options derived from env config (DB_CLIENT, DB_PATH, DATABASE_URL). */
+export function dbOptionsFromConfig(): DbOptions {
+  return config.DB_CLIENT === 'postgres'
+    ? { client: 'postgres', connectionString: config.DATABASE_URL }
+    : { client: 'sqlite', filename: config.DB_PATH };
+}
 
-  await getDb().exec('PRAGMA foreign_keys = ON');
+export async function initDb(options: DbOptions = dbOptionsFromConfig()): Promise<void> {
+  db = await openSqlClient(options);
 
   await db.exec(`
     CREATE TABLE IF NOT EXISTS settings (
@@ -229,11 +230,19 @@ export async function initDb(): Promise<void> {
   await ensureLoginAuditTable();
 }
 
-function getDb(): Database<sqlite3.Database, sqlite3.Statement> {
+export function getDb(): SqlClient {
   if (!db) {
     throw new Error('DB not initialized');
   }
   return db;
+}
+
+export async function closeDb(): Promise<void> {
+  if (db) {
+    const current = db;
+    db = null;
+    await current.close();
+  }
 }
 
 export async function getSetting(key: string): Promise<string | null> {
@@ -300,7 +309,7 @@ export async function createGuestLink(input: {
 }
 
 export async function listGuestLinks(): Promise<GuestLink[]> {
-  const rows = await getDb().all<GuestLink[]>(
+  const rows = await getDb().all<GuestLink>(
     `
       SELECT ${GUEST_LINK_COLUMNS}
       FROM guest_links
@@ -313,7 +322,7 @@ export async function listGuestLinks(): Promise<GuestLink[]> {
 export async function listGuestLinksForUser(
   userId: number
 ): Promise<GuestLink[]> {
-  const rows = await getDb().all<GuestLink[]>(
+  const rows = await getDb().all<GuestLink>(
     `
       SELECT ${GUEST_LINK_COLUMNS}
       FROM guest_links
@@ -488,7 +497,7 @@ export async function createAdminUserIfMissing(
 }
 
 export async function listUsers(): Promise<User[]> {
-  const rows = await getDb().all<User[]>(
+  const rows = await getDb().all<User>(
     'SELECT * FROM users ORDER BY created_at DESC'
   );
   return rows;
@@ -598,7 +607,7 @@ export async function createRingAccount(
 }
 
 export async function listRingAccountsForUser(userId: number): Promise<RingAccount[]> {
-  return await getDb().all<RingAccount[]>(
+  return await getDb().all<RingAccount>(
     'SELECT * FROM ring_accounts WHERE user_id = ? AND disabled = 0 ORDER BY id ASC',
     userId
   );
@@ -634,24 +643,19 @@ export async function setRingAccountDefault(
   ringAccountId: number
 ): Promise<void> {
   const now = new Date().toISOString();
-  await getDb().exec('BEGIN');
-  try {
-    await getDb().run(
+  await getDb().transaction(async (tx) => {
+    await tx.run(
       'UPDATE ring_accounts SET is_default = 0, updated_at = ? WHERE user_id = ?',
       now,
       userId
     );
-    await getDb().run(
+    await tx.run(
       'UPDATE ring_accounts SET is_default = 1, updated_at = ? WHERE id = ? AND user_id = ?',
       now,
       ringAccountId,
       userId
     );
-    await getDb().exec('COMMIT');
-  } catch (error) {
-    await getDb().exec('ROLLBACK');
-    throw error;
-  }
+  });
 }
 
 export async function updateRingAccountLabel(
@@ -812,16 +816,14 @@ export async function listUsersWithTokens(): Promise<
     refresh_token: string | null;
   }>
 > {
-  const rows = await getDb().all<
-    Array<{
-      id: number;
-      username: string;
-      first_name: string | null;
-      last_name: string | null;
-      structure: string | null;
-      refresh_token: string | null;
-    }>
-  >(
+  const rows = await getDb().all<{
+    id: number;
+    username: string;
+    first_name: string | null;
+    last_name: string | null;
+    structure: string | null;
+    refresh_token: string | null;
+  }>(
     `
       SELECT users.id, users.username, users.first_name, users.last_name, users.structure,
              (
@@ -902,7 +904,7 @@ export async function listUnlockEventsForUser(
   limit = 50,
   offset = 0
 ): Promise<UnlockEvent[]> {
-  const rows = await getDb().all<UnlockEvent[]>(
+  const rows = await getDb().all<UnlockEvent>(
     `
       SELECT * FROM unlock_events
       WHERE user_id = ?
@@ -921,7 +923,7 @@ export async function listUnlockEventsAll(
   limit = 200,
   offset = 0
 ): Promise<UnlockEvent[]> {
-  const rows = await getDb().all<UnlockEvent[]>(
+  const rows = await getDb().all<UnlockEvent>(
     `
       SELECT * FROM unlock_events
       ORDER BY created_at DESC
@@ -967,8 +969,9 @@ export async function getLoginAttempt(
 }
 
 export async function listLoginAttempts(): Promise<LoginAttempt[]> {
-  const rows = await getDb().all<LoginAttempt[]>(
-    'SELECT * FROM login_attempts ORDER BY last_failed_at DESC'
+  const rows = await getDb().all<LoginAttempt>(
+    // NULLs last on both SQLite and Postgres.
+    'SELECT * FROM login_attempts ORDER BY last_failed_at IS NULL, last_failed_at DESC'
   );
   return rows;
 }
@@ -995,7 +998,7 @@ export async function recordLoginAudit(input: {
 }
 
 export async function listLoginAudit(limit = 200): Promise<LoginAudit[]> {
-  const rows = await getDb().all<LoginAudit[]>(
+  const rows = await getDb().all<LoginAudit>(
     `
       SELECT * FROM login_audit
       ORDER BY created_at DESC
@@ -1069,7 +1072,7 @@ export async function createGuestLinkTemplate(input: {
 export async function listGuestLinkTemplatesForUser(
   userId: number
 ): Promise<GuestLinkTemplate[]> {
-  const rows = await getDb().all<GuestLinkTemplate[]>(
+  const rows = await getDb().all<GuestLinkTemplate>(
     'SELECT * FROM guest_link_templates WHERE user_id = ? ORDER BY created_at DESC',
     userId
   );
@@ -1132,7 +1135,7 @@ export async function listDeviceHealthHistory(
   intercomId: string,
   limit = 20
 ): Promise<DeviceHealthSample[]> {
-  const rows = await getDb().all<DeviceHealthSample[]>(
+  const rows = await getDb().all<DeviceHealthSample>(
     `
       SELECT * FROM device_health_history
       WHERE user_id = ? AND intercom_id = ?
@@ -1154,10 +1157,7 @@ function mapGuestLink(row: GuestLink): GuestLink {
 async function ensureRingAccountsTable(): Promise<void> {
   // Legacy migration helper for DBs created before ring_accounts existed in initDb.
   // TODO(2026-12): remove once support for pre-v0.4 databases is dropped.
-  const tables = await getDb().all<Array<{ name: string }>>(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name='ring_accounts'"
-  );
-  if (tables.length > 0) {
+  if (await getDb().tableExists('ring_accounts')) {
     return;
   }
   await getDb().exec(`
@@ -1177,7 +1177,7 @@ async function ensureRingAccountsTable(): Promise<void> {
 
 async function migrateUserTokensToRingAccounts(): Promise<void> {
   const rows = await getDb().all<
-    Array<{ user_id: number; refresh_token: string; updated_at: string }>
+    { user_id: number; refresh_token: string; updated_at: string }
   >('SELECT user_id, refresh_token, updated_at FROM user_tokens');
   for (const row of rows) {
     if (!Number.isFinite(row.user_id) || row.user_id <= 0) {
@@ -1213,24 +1213,20 @@ async function migrateUserTokensToRingAccounts(): Promise<void> {
 }
 
 async function ensureGuestLinksUserIdColumn(): Promise<void> {
-  const columns = await getDb().all<Array<{ name: string }>>(
-    'PRAGMA table_info(guest_links)'
-  );
-  const hasUserId = columns.some((col) => col.name === 'user_id');
+  const columns = await getDb().columnNames('guest_links');
+  const hasUserId = columns.includes('user_id');
   if (!hasUserId) {
     await getDb().exec('ALTER TABLE guest_links ADD COLUMN user_id INTEGER');
   }
 }
 
 async function ensureGuestLinksRingAccountIdColumn(): Promise<void> {
-  const columns = await getDb().all<Array<{ name: string }>>(
-    'PRAGMA table_info(guest_links)'
-  );
-  const hasRingAccountId = columns.some((col) => col.name === 'ring_account_id');
+  const columns = await getDb().columnNames('guest_links');
+  const hasRingAccountId = columns.includes('ring_account_id');
   if (!hasRingAccountId) {
     await getDb().exec('ALTER TABLE guest_links ADD COLUMN ring_account_id INTEGER');
   }
-  const rows = await getDb().all<Array<{ id: number; user_id: number; ring_account_id: number }>>(
+  const rows = await getDb().all<{ id: number; user_id: number; ring_account_id: number }>(
     `SELECT id, user_id, ring_account_id
      FROM guest_links
      WHERE ring_account_id IS NULL OR ring_account_id <= 0`
@@ -1261,10 +1257,8 @@ async function ensureGuestLinksRingAccountIdColumn(): Promise<void> {
 }
 
 async function ensureGuestLinksStartsAtColumn(): Promise<void> {
-  const columns = await getDb().all<Array<{ name: string }>>(
-    'PRAGMA table_info(guest_links)'
-  );
-  const hasStartsAt = columns.some((col) => col.name === 'starts_at');
+  const columns = await getDb().columnNames('guest_links');
+  const hasStartsAt = columns.includes('starts_at');
   if (!hasStartsAt) {
     await getDb().exec('ALTER TABLE guest_links ADD COLUMN starts_at TEXT');
     await getDb().exec(
@@ -1274,10 +1268,8 @@ async function ensureGuestLinksStartsAtColumn(): Promise<void> {
 }
 
 async function ensureUsersProfileColumns(): Promise<void> {
-  const columns = await getDb().all<Array<{ name: string }>>(
-    'PRAGMA table_info(users)'
-  );
-  const existing = new Set(columns.map((c) => c.name));
+  const columns = await getDb().columnNames('users');
+  const existing = new Set(columns);
   if (!existing.has('first_name')) {
     await getDb().exec('ALTER TABLE users ADD COLUMN first_name TEXT');
   }
@@ -1290,20 +1282,15 @@ async function ensureUsersProfileColumns(): Promise<void> {
 }
 
 async function ensureUsersDisabledColumn(): Promise<void> {
-  const columns = await getDb().all<Array<{ name: string }>>(
-    'PRAGMA table_info(users)'
-  );
-  const existing = new Set(columns.map((c) => c.name));
+  const columns = await getDb().columnNames('users');
+  const existing = new Set(columns);
   if (!existing.has('disabled')) {
     await getDb().exec('ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0');
   }
 }
 
 async function ensureUnlockEventsTable(): Promise<void> {
-  const tables = await getDb().all<Array<{ name: string }>>(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name='unlock_events'"
-  );
-  if (tables.length === 0) {
+  if (!(await getDb().tableExists('unlock_events'))) {
     await getDb().exec(`
       CREATE TABLE IF NOT EXISTS unlock_events (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1322,10 +1309,7 @@ async function ensureUnlockEventsTable(): Promise<void> {
 }
 
 async function ensureLoginAttemptsTable(): Promise<void> {
-  const tables = await getDb().all<Array<{ name: string }>>(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name='login_attempts'"
-  );
-  if (tables.length === 0) {
+  if (!(await getDb().tableExists('login_attempts'))) {
     await getDb().exec(`
       CREATE TABLE IF NOT EXISTS login_attempts (
         username TEXT PRIMARY KEY,
@@ -1338,10 +1322,7 @@ async function ensureLoginAttemptsTable(): Promise<void> {
 }
 
 async function ensureLoginAuditTable(): Promise<void> {
-  const tables = await getDb().all<Array<{ name: string }>>(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name='login_audit'"
-  );
-  if (tables.length === 0) {
+  if (!(await getDb().tableExists('login_audit'))) {
     await getDb().exec(`
       CREATE TABLE IF NOT EXISTS login_audit (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1356,10 +1337,7 @@ async function ensureLoginAuditTable(): Promise<void> {
 }
 
 async function ensureGuestLinkTemplatesTable(): Promise<void> {
-  const tables = await getDb().all<Array<{ name: string }>>(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name='guest_link_templates'"
-  );
-  if (tables.length === 0) {
+  if (!(await getDb().tableExists('guest_link_templates'))) {
     await getDb().exec(`
       CREATE TABLE IF NOT EXISTS guest_link_templates (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1375,10 +1353,7 @@ async function ensureGuestLinkTemplatesTable(): Promise<void> {
 }
 
 async function ensureDeviceHealthHistoryTable(): Promise<void> {
-  const tables = await getDb().all<Array<{ name: string }>>(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name='device_health_history'"
-  );
-  if (tables.length === 0) {
+  if (!(await getDb().tableExists('device_health_history'))) {
     await getDb().exec(`
       CREATE TABLE IF NOT EXISTS device_health_history (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

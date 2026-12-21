@@ -9,8 +9,14 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: ${NODE_ENV}
+      # sqlite (default) or postgres. For postgres also set COMPOSE_PROFILES=postgres
+      # in .env to start the bundled postgres service below.
+      DB_CLIENT: ${DB_CLIENT:-sqlite}
       DB_PATH: ${DB_PATH}
       SESSION_DB_FILE: ${SESSION_DB_FILE}
+      # Defaults to the bundled postgres service; set DATABASE_URL in .env to use
+      # an external server instead. Ignored when DB_CLIENT=sqlite.
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-ring}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-ring_intercom}}
       TRUST_PROXY: ${TRUST_PROXY}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SESSION_SECRET: ${SESSION_SECRET}
@@ -39,6 +45,30 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    depends_on:
+      # Only waited for when the postgres profile is enabled.
+      postgres:
+        condition: service_healthy
+        required: false
+
+  postgres:
+    # Started only with COMPOSE_PROFILES=postgres (or --profile postgres).
+    profiles: ["postgres"]
+    image: postgres:17-alpine
+    container_name: ring-intercom-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ring}
+      # Required with the postgres profile; the container refuses to start without it.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: ${POSTGRES_DB:-ring_intercom}
+    volumes:
+      - ring-intercom-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   frontend:
     # Healthcheck uses "/nodejs/bin/node" because the default published FRONTEND_IMAGE
@@ -73,3 +103,4 @@ services:
 
 volumes:
   ring-intercom-data:
+  ring-intercom-postgres:

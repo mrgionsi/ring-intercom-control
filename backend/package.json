@@ -13,10 +13,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "hash-password": "node -e \"const bcrypt=require('bcryptjs'); const pw=process.argv[1]; if(!pw){console.error('Usage: npm run hash-password -- yourPassword'); process.exit(1);} console.log(bcrypt.hashSync(pw, 12));\"",
-    "security:check": "npm audit --production"
+    "security:check": "npm audit --production",
+    "migrate:sqlite-to-postgres": "tsx src/scripts/migrate-sqlite-to-postgres.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "connect-pg-simple": "^10.0.0",
     "connect-sqlite3": "^0.9.16",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
@@ -26,18 +28,21 @@
     "express-session": "^1.18.1",
     "helmet": "^7.1.0",
     "morgan": "^1.12.1",
+    "pg": "^8.23.1",
     "ring-client-api": "^15.0.1",
     "sqlite": "^5.1.1",
     "sqlite3": "^6.0.1"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
+    "@types/connect-pg-simple": "^7.0.3",
     "@types/cookie-parser": "^1.4.7",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
     "@types/express-session": "^1.19.0",
     "@types/morgan": "^1.9.10",
     "@types/node": "^25.6.0",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.23.16",
     "typescript": "^5.6.3",
     "vitest": "^4.1.12"

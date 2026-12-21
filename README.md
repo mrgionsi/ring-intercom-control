@@ -186,6 +186,40 @@ Environment notes:
 - `BACKEND_URL` in the frontend container should usually point to the Docker
   service name, for example `http://backend:3001`, not the host LAN IP.
 
+### Database: SQLite (default) or Postgres
+
+The backend stores its data in a SQLite file (`DB_PATH`, `/data/data.db` on the
+`ring-intercom-data` volume) by default. Existing installs need no changes.
+
+To use Postgres, `docker-compose.yml` includes a `postgres` service that only
+starts with the `postgres` profile. Add to `docker-compose/.env`:
+
+```env
+DB_CLIENT=postgres
+COMPOSE_PROFILES=postgres
+POSTGRES_PASSWORD=<letters and digits, e.g. from `openssl rand -hex 24`>
+```
+
+then run `docker compose up -d` as usual. The backend creates the schema on
+startup and keeps login sessions in the same database. To use your own
+Postgres server instead, set `DB_CLIENT=postgres` and `DATABASE_URL` and leave
+`COMPOSE_PROFILES` unset.
+
+**Moving an existing SQLite install to Postgres:** switch `.env` as above, run
+`docker compose up -d`, then copy the data before anyone logs in:
+
+```bash
+docker compose exec backend /nodejs/bin/node dist/scripts/migrate-sqlite-to-postgres.js
+docker compose restart backend
+```
+
+The command copies every table (users, Ring accounts, guest links, audit logs,
+settings) in one transaction, keeps row ids, and refuses to run if Postgres
+already has data (add `--replace` to overwrite it). The SQLite file is only
+read, so you can switch back by setting `DB_CLIENT=sqlite`. Users have to log
+in again after the switch. Details:
+[environment docs](https://mrgionsi.github.io/ring-intercom-control/docs/environment#database).
+
 Stop:
 
 ```bash
@@ -350,6 +384,10 @@ Portainer notes:
   your Traefik deployment.
 - In Portainer stack deployments, escape bcrypt `$` characters as `$$` for
   `ADMIN_PASSWORD_HASH`.
+- SQLite is the default. For Postgres, uncomment the `postgres` service (and
+  its `depends_on` and volume) in the stack file and set `DB_CLIENT=postgres`
+  and `POSTGRES_PASSWORD`; or set `DATABASE_URL` for an external server. See
+  [Postgres in Portainer](https://mrgionsi.github.io/ring-intercom-control/docs/deployment#postgres-in-portainer).
 
 ## Validation and QA
 

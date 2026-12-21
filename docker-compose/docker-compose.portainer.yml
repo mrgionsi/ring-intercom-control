@@ -5,8 +5,15 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 3001
+      # Database: sqlite (default, stored in DB_PATH on the data volume) or postgres.
+      # To use Postgres, set DB_CLIENT=postgres and either uncomment the bundled
+      # "postgres" service below (and its depends_on / volume) or point
+      # DATABASE_URL at your own server.
+      DB_CLIENT: ${DB_CLIENT:-sqlite}
       DB_PATH: ${DB_PATH:-/data/data.db}
       SESSION_DB_FILE: ${SESSION_DB_FILE:-session.db}
+      # Defaults to the bundled postgres service. Ignored when DB_CLIENT=sqlite.
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-ring}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-ring_intercom}}
       TRUST_PROXY: ${TRUST_PROXY:-1}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in Portainer env or .env}
@@ -34,6 +41,37 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+    # Optional: uncomment together with the postgres service below.
+    # depends_on:
+    #   postgres:
+    #     condition: service_healthy
+
+  # Optional bundled Postgres. To enable it:
+  #   1. uncomment this service, the backend depends_on above and the
+  #      ring-intercom-postgres volume at the bottom;
+  #   2. set DB_CLIENT=postgres and POSTGRES_PASSWORD (letters and digits) in
+  #      the Portainer stack environment;
+  #   3. to keep existing data, run once after the stack is up, before anyone
+  #      logs in (from the backend container's console in Portainer or via
+  #      docker exec), then restart the backend:
+  #        /nodejs/bin/node dist/scripts/migrate-sqlite-to-postgres.js
+  # It is reachable only on the internal ring-intercom network (no ports published).
+  # postgres:
+  #   image: postgres:17-alpine
+  #   restart: unless-stopped
+  #   environment:
+  #     POSTGRES_USER: ${POSTGRES_USER:-ring}
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in Portainer env or .env}
+  #     POSTGRES_DB: ${POSTGRES_DB:-ring_intercom}
+  #   networks:
+  #     - ring-intercom
+  #   volumes:
+  #     - ring-intercom-postgres:/var/lib/postgresql/data
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 10
 
   frontend:
     image: ${FRONTEND_IMAGE:-ghcr.io/mrgionsi/ring-intercom-control-frontend:latest}
@@ -72,6 +110,8 @@ services:
 
 volumes:
   ring-intercom-data:
+  # Optional: uncomment with the postgres service.
+  # ring-intercom-postgres:
 
 networks:
   traefik_default:

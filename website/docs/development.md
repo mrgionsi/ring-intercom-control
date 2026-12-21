@@ -38,6 +38,18 @@ cd backend && npm test
 cd ../frontend && npm test
 ```
 
+Backend tests use a temporary SQLite file. To also run the data-access tests
+against Postgres, point `TEST_DATABASE_URL` at a throwaway database (its app
+tables are dropped first):
+
+```bash
+cd backend
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/ring_test npm test
+```
+
+For example, start one with
+`docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=ring_test postgres:17-alpine`.
+
 ## Docs site
 
 ```bash

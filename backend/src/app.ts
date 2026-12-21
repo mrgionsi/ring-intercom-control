@@ -1,6 +1,7 @@
 import express from 'express';
 import session from 'express-session';
 import SQLiteStoreFactory from 'connect-sqlite3';
+import PgStoreFactory from 'connect-pg-simple';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -11,7 +12,8 @@ import crypto from 'crypto';
 import { mkdirSync } from 'fs';
 
 import { config } from './config.js';
-import { initDb } from './db.js';
+import { getDb, initDb } from './db.js';
+import { getPgPool } from './dbClient.js';
 import { logger } from './logger.js';
 import { getRateLimits, loadRateLimits } from './rateLimits.js';
 import { isGuestInstructionsPath } from './guestInstructions.js';
@@ -27,16 +29,32 @@ import morgan from 'morgan';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SQLiteStore = SQLiteStoreFactory(session);
+const PgStore = PgStoreFactory(session);
 const resolvedDbPath = path.resolve(config.DB_PATH);
 const sessionDir = path.dirname(resolvedDbPath);
 const sessionDbFile = config.SESSION_DB_FILE;
 
 let initialized = false;
 
+function createSessionStore(): session.Store {
+  const pool = getPgPool(getDb());
+  if (pool) {
+    // Sessions live in the same Postgres database (table "session").
+    return new PgStore({ pool, createTableIfMissing: true });
+  }
+  return new SQLiteStore({
+    db: sessionDbFile,
+    dir: sessionDir
+  });
+}
+
 export async function createApp() {
   if (!initialized) {
-    mkdirSync(sessionDir, { recursive: true });
+    if (config.DB_CLIENT === 'sqlite') {
+      mkdirSync(sessionDir, { recursive: true });
+    }
     await initDb();
+    logger.info(`Database: ${getDb().dialect}`);
     await loadRateLimits();
     initialized = true;
   }
@@ -77,10 +95,7 @@ export async function createApp() {
 
   app.use(
     session({
-      store: new SQLiteStore({
-        db: sessionDbFile,
-        dir: sessionDir
-      }),
+      store: createSessionStore(),
       secret: config.SESSION_SECRET,
       resave: false,
       saveUninitialized: false,

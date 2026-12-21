@@ -206,8 +206,13 @@ export async function openSqlClient(options: DbOptions): Promise<SqlClient> {
       types: pgTypes
     });
     // Fail fast on bad credentials/host instead of at the first request.
-    const probe = await pool.connect();
-    probe.release();
+    try {
+      const probe = await pool.connect();
+      probe.release();
+    } catch (error) {
+      await pool.end().catch(() => {});
+      throw error;
+    }
     return new PostgresClient(pool, pool);
   }
 

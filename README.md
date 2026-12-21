@@ -186,6 +186,27 @@ Environment notes:
 - `BACKEND_URL` in the frontend container should usually point to the Docker
   service name, for example `http://backend:3001`, not the host LAN IP.
 
+### Database: SQLite (default) or Postgres
+
+The backend stores its data in a SQLite file (`DB_PATH`, `/data/data.db` in the
+container) by default. Nothing changes for existing installs.
+
+To use Postgres instead, set `DB_CLIENT=postgres` and `DATABASE_URL` (or the
+standard `PG*` variables). The schema is created on startup and sessions are
+stored in the same database. A Compose override with a bundled Postgres
+service is included:
+
+```bash
+cd docker-compose
+# set POSTGRES_PASSWORD in .env first
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+```
+
+Copying existing data from SQLite to Postgres is not supported yet: a new
+Postgres database starts empty. See the
+[environment docs](https://mrgionsi.github.io/ring-intercom-control/docs/environment#database)
+for details.
+
 Stop:
 
 ```bash

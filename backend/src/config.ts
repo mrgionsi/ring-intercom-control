@@ -53,6 +53,10 @@ const unlockEventsMax = parseIntegerEnv(
   process.env.UNLOCK_EVENTS_MAX,
   10000
 );
+const dbClient = (process.env.DB_CLIENT ?? 'sqlite').trim().toLowerCase();
+if (dbClient !== 'sqlite' && dbClient !== 'postgres') {
+  throw new Error("DB_CLIENT must be 'sqlite' or 'postgres'");
+}
 const masterKey = process.env.MASTER_KEY as string;
 const sessionSecret = process.env.SESSION_SECRET as string;
 
@@ -78,7 +82,10 @@ export const config = {
   ADMIN_PASSWORD_HASH: process.env.ADMIN_PASSWORD_HASH as string,
   SESSION_SECRET: sessionSecret,
   MASTER_KEY: masterKey,
+  DB_CLIENT: dbClient as 'sqlite' | 'postgres',
   DB_PATH: process.env.DB_PATH ?? './data.db',
+  // Postgres connection string; when empty, pg uses the standard PG* env vars.
+  DATABASE_URL: process.env.DATABASE_URL?.trim() || undefined,
   SESSION_DB_FILE: process.env.SESSION_DB_FILE ?? 'session.db',
   UNLOCK_EVENTS_MAX: unlockEventsMax
 };

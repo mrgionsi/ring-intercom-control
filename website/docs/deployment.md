@@ -46,6 +46,19 @@ Notes:
   mounted read-only into the backend. See
   [Guest Check-in Instructions](./guest-instructions).
 
+### Using Postgres
+
+SQLite is the default. To store data in Postgres, set `POSTGRES_PASSWORD` in
+`.env` and add the Postgres override:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+```
+
+To use an existing Postgres server instead, set `DB_CLIENT=postgres` and
+`DATABASE_URL` on the backend service. Existing SQLite data is not copied over;
+see [Database](./environment#database).
+
 ## Deploy via Portainer
 
 Use `docker-compose/docker-compose.portainer.yml` when deploying behind Traefik
@@ -231,7 +244,7 @@ HTTP.
   frontend container's built-in HTTPS (see above)
 - Set `CLIENT_ORIGIN` to real public frontend origin
 - Protect secrets via secret manager
-- Back up SQLite volume regularly
+- Back up the SQLite volume (or the Postgres database) regularly
 - Monitor logs and failed auth attempts
 
 ## Logs

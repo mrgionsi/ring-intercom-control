@@ -38,6 +38,9 @@ These variables are read by `docker-compose/docker-compose.yml`.
   - SQLite database path inside the backend container (Compose default: `/data/data.db`)
 - `SESSION_DB_FILE`
   - SQLite session database filename stored next to `DB_PATH` (Compose default: `session.db`)
+- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
+  - Only used with `docker-compose/docker-compose.postgres.yml` (see [Database](#database));
+    `POSTGRES_PASSWORD` is required there, the others default to `ring` / `ring_intercom`
 - `SESSION_SECRET`
   - Required; session signing secret
 - `MASTER_KEY`
@@ -80,12 +83,56 @@ Backend process variables and defaults:
 - `ADMIN_PASSWORD_HASH` (required)
 - `SESSION_SECRET` (required; must be at least 32 characters when `NODE_ENV=production`)
 - `MASTER_KEY` (required; must decode from base64 to exactly 32 bytes)
-- `DB_PATH` (default: `./data.db`)
-- `SESSION_DB_FILE` (default: `session.db`)
+- `DB_CLIENT` (default: `sqlite`; `sqlite` or `postgres`, see [Database](#database))
+- `DB_PATH` (default: `./data.db`; SQLite only)
+- `SESSION_DB_FILE` (default: `session.db`; SQLite only)
+- `DATABASE_URL` (Postgres only; when unset, the standard `PG*` variables are used)
 - `UNLOCK_EVENTS_MAX` (default: `10000`; must be a positive integer)
 - `LOG_LEVEL` (default: `info`; one of `error`, `warn`, `info`, `debug`, case-insensitive; unknown values fall back to `info` with a warning)
 - `GUEST_INSTRUCTIONS_DIR` (default: `./guest-instructions`; folder with `<lang>.html` guest instructions and their images, see [Guest Check-in Instructions](./guest-instructions))
 - `GUEST_INSTRUCTIONS_DATA_DIR` (default: `guest-instructions-data` next to `DB_PATH`, i.e. `/data/guest-instructions-data` in Docker; must not overlap `GUEST_INSTRUCTIONS_DIR`; writable folder for instructions and images edited on the Links page)
+
+## Database
+
+The backend supports two databases, chosen with `DB_CLIENT`. In both cases the
+schema is created (or upgraded) automatically on startup.
+
+### SQLite (default)
+
+- `DB_CLIENT=sqlite` or unset.
+- Data is stored in the file at `DB_PATH`; sessions in `SESSION_DB_FILE`, next
+  to it. In Docker, mount `/data` as a volume.
+- Existing SQLite files keep working as before, including databases created by
+  older releases (missing tables and columns are added on startup).
+
+### Postgres
+
+- `DB_CLIENT=postgres`
+- `DATABASE_URL`, for example
+  `postgres://ring:password@db.example.lan:5432/ring_intercom`. Append
+  `?sslmode=require` when the server requires TLS.
+- Instead of `DATABASE_URL` you can use `PGHOST`, `PGPORT`, `PGUSER`,
+  `PGPASSWORD` and `PGDATABASE`.
+- The database must exist and the user needs permission to create tables in
+  its default schema. Sessions are stored in the same database, in a table
+  named `session`. `DB_PATH` and `SESSION_DB_FILE` are ignored.
+- The backend exits at startup if it cannot connect.
+
+With Docker Compose, `docker-compose/docker-compose.postgres.yml` adds a
+`postgres` service and points the backend at it:
+
+```bash
+cd docker-compose
+# set POSTGRES_PASSWORD (and optionally POSTGRES_USER / POSTGRES_DB) in .env
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+```
+
+### Switching an existing install
+
+Moving existing data from SQLite to Postgres is **not supported yet**: a new
+Postgres database starts empty, so users, Ring accounts and guest links must be
+created again. Your SQLite file is left untouched, so you can switch back by
+removing `DB_CLIENT=postgres`.
 
 ## Frontend browser app (`frontend/src/api.ts`)
 
@@ -116,6 +163,11 @@ Variables used by the production frontend Node server:
 - `SMOKE_BASE_URL` (default: `http://localhost:3001`)
 - `SMOKE_USERNAME`
 - `SMOKE_PASSWORD`
+
+### Backend tests (`backend/test`)
+
+- `TEST_DATABASE_URL`
+  - Optional; when set, `backend` tests also run the data-access suite against this Postgres database. Use a throwaway database: the app's tables are dropped first.
 
 ### Frontend E2E / Playwright (`frontend/playwright.config.ts`)
 

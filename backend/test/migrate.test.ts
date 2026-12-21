@@ -356,11 +356,14 @@ describe.skipIf(!hasPg)('SQLite to Postgres migration', () => {
 
     it('copies data, redacting the password in its output', async () => {
       const target = await newTarget('cli');
+      // Keep the real password when the test database has one (CI); otherwise
+      // add one, which trust-auth servers ignore.
       const withPassword = new URL(target);
-      withPassword.password = 's3cret-pw';
+      if (!withPassword.password) withPassword.password = 's3cret-pw';
+      const password = decodeURIComponent(withPassword.password);
       const { stdout } = await cli(['--from', source, '--to', withPassword.toString()]);
-      expect(stdout).not.toContain('s3cret-pw');
-      expect(stdout).toMatch(/:\*\*\*@/);
+      expect(stdout).not.toContain(`:${password}@`);
+      expect(stdout).toContain(`//${decodeURIComponent(withPassword.username)}:***@`);
       expect(stdout).toMatch(/users: 2 rows/);
       expect(stdout).toMatch(/Done: 12 rows copied/);
       expect((await rowCounts(target)).users).toBe(2);

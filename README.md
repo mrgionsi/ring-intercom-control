@@ -126,7 +126,7 @@ The project supports containerized deployment for both backend and frontend.
 Build:
 
 ```bash
-docker build ./frontend -t mrgionsi/ring-intercom-control-frontend:0.1.0-beta
+docker build ./frontend -t mrgionsi/ring-intercom-control-frontend:0.2.0-beta
 ```
 
 Run:
@@ -135,7 +135,7 @@ Run:
 docker run --rm -p 5173:5173 \
   -e PORT=5173 \
   -e BACKEND_URL=http://host.docker.internal:3001 \
-  mrgionsi/ring-intercom-control-frontend:0.1.0-beta
+  mrgionsi/ring-intercom-control-frontend:0.2.0-beta
 ```
 
 Notes:

@@ -31,6 +31,7 @@ Published docs:
 - Ring account integration (single or multiple accounts per user)
 - Intercom unlock from web dashboard
 - Guest links with start/end window and max-use limit
+- Customizable guest page: per-language check-in instructions with photos, edited in the app
 - Admin/user role model
 - Audit trails for unlocks and login attempts
 
@@ -283,6 +284,45 @@ docker run --rm -p 5173:5173 -p 443:8443 -v "$PWD/certs:/certs:ro" -e SSL_CERT_P
 If HTTPS is enabled but the files are missing and `SSL_SELF_SIGNED` is not
 set, the container exits with an error instead of silently falling back to
 HTTP.
+
+### Guest Check-in Instructions
+
+The guest page can show your own check-in instructions (directions, a photo of
+the front door, floor and apartment number...) right below the language
+selector.
+
+The easiest way is the **Guest page instructions** section on the **Links**
+page: pick a language, write with the toolbar (headings, bold, bulleted and
+numbered lists, links, images uploaded from your device) and save. Each account
+has its own text, stored on the backend data volume (`/data/guest-instructions-data`).
+
+As a fallback (for example a default for all accounts), they can also come from
+plain HTML files in the folder set by
+`GUEST_INSTRUCTIONS_DIR` (default `./guest-instructions`; `/app/guest-instructions`
+in the backend container):
+
+- one file per language, named after the language code: `en.html`, `it.html`,
+  `es.html`, `de.html`
+- fallback order: the guest's language, then `default.html`, then `en.html`;
+  with no file, no section is shown
+- images (`.png`, `.jpg`, `.webp`, `.gif`, `.avif`, `.svg`) and `.pdf` files go in
+  the same folder and are referenced by relative path, e.g.
+  `<img src="front-door.jpg">`
+- the HTML is sanitized before display: headings, paragraphs, lists, links,
+  images and tables are kept; scripts, styles, forms and iframes are removed
+
+`docker-compose.yml` mounts `docker-compose/guest-instructions` read-only. Start
+from the example:
+
+```bash
+cd docker-compose
+mkdir -p guest-instructions
+cp -R ../examples/guest-instructions/. guest-instructions/
+chmod -R a+rX guest-instructions
+```
+
+Edits are picked up on the next page load. Full guide:
+[Guest Check-in Instructions](https://mrgionsi.github.io/ring-intercom-control/docs/guest-instructions).
 
 ### Portainer + Traefik
 

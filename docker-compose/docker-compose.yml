@@ -18,11 +18,15 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH}
       CLIENT_ORIGIN: ${CLIENT_ORIGIN}
+      GUEST_INSTRUCTIONS_DIR: /app/guest-instructions
       PORT: 3001
     ports:
       - "${BACKEND_PORT}:3001"
     volumes:
       - ring-intercom-data:/data
+      # Guest check-in instructions (<lang>.html files and their images).
+      # Start from ../examples/guest-instructions. Read-only is enough.
+      - ./guest-instructions:/app/guest-instructions:ro
     healthcheck:
       test:
         [

@@ -21,6 +21,8 @@ import { unlockIntercomForUser } from '../ring.js';
 import { validateGuestLinkCreateInput } from '../guestLinkValidation.js';
 import { validateGuestLinkExpiresAtUpdate } from '../guestLinkEditValidation.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { loadGuestInstructions, resolveGuestAsset } from '../guestInstructions.js';
+import { getManagedUsersDir, getUserInstructionsDir } from '../guestInstructionsStore.js';
 
 const router = Router();
 
@@ -212,6 +214,34 @@ router.patch('/guest-links/:id/expires-at', requireAuth, updateExpiresAtHandler)
  */
 router.put('/guest-links/:id/expires-at', requireAuth, updateExpiresAtHandler);
 
+type GuestLinkState = 'valid' | 'scheduled' | 'expired' | 'used_up' | 'invalid_date';
+
+/** Validity of a (non-disabled) guest link right now. */
+export function guestLinkState(
+  link: { startsAt: string; expiresAt: string; maxUses: number | null; uses: number },
+  now: number = Date.now()
+): GuestLinkState {
+  const starts = Date.parse(link.startsAt);
+  const expires = Date.parse(link.expiresAt);
+  if (!Number.isFinite(starts) || !Number.isFinite(expires)) return 'invalid_date';
+  if (starts > now) return 'scheduled';
+  if (expires <= now) return 'expired';
+  if (link.maxUses !== null && link.uses >= (link.maxUses ?? 0)) return 'used_up';
+  return 'valid';
+}
+
+/**
+ * Guests may read check-in instructions while their link is valid, and also
+ * before it starts (to find their way to the property). Expired, used-up,
+ * disabled and broken links get nothing.
+ */
+async function findLinkForInstructions(token: string) {
+  const link = await getGuestLinkByToken(token);
+  if (!link || link.disabled) return null;
+  const state = guestLinkState(link);
+  return state === 'valid' || state === 'scheduled' ? link : null;
+}
+
 /**
  * Resolve a public guest link and return current validity state.
  * @api GET /api/guest/:token
@@ -224,24 +254,7 @@ router.get('/guest/:token', asyncHandler(async (req, res) => {
   if (!link || link.disabled) {
     return res.status(404).json({ error: 'Link not found' });
   }
-  const now = Date.now();
-  const starts = Date.parse(link.startsAt);
-  const expires = Date.parse(link.expiresAt);
-  const invalidDates =
-    !Number.isFinite(starts) || !Number.isFinite(expires);
-  const notActiveYet = Number.isFinite(starts) && starts > now;
-  const expired = Number.isFinite(expires) && expires <= now;
-  const maxedOut =
-    link.maxUses !== null && link.uses >= (link.maxUses ?? 0);
-  const state = invalidDates
-    ? 'invalid_date'
-    : notActiveYet
-      ? 'scheduled'
-      : expired
-        ? 'expired'
-        : maxedOut
-          ? 'used_up'
-          : 'valid';
+  const state = guestLinkState(link);
 
   res.json({
     token: link.token,
@@ -251,9 +264,68 @@ router.get('/guest/:token', asyncHandler(async (req, res) => {
     maxUses: link.maxUses,
     uses: link.uses,
     disabled: link.disabled,
-    valid: !invalidDates && !notActiveYet && !expired && !maxedOut,
+    valid: state === 'valid',
     state
   });
+}));
+
+/**
+ * Check-in instructions for a guest link: the link owner's instructions from
+ * the Guest Links editor, else the host-mounted files. Language fallback:
+ * requested, base language, `default.html`, then `en.html`.
+ * The HTML is returned raw; the frontend sanitizes it before rendering.
+ * @api GET /api/guest/:token/instructions?lang=it
+ * @access Public (guest token that is valid or not started yet)
+ * @success 200 { lang, html } (both null when no file exists)
+ * @error 404 Link not found, disabled, expired or used up
+ */
+router.get('/guest/:token/instructions', asyncHandler(async (req, res) => {
+  const link = await findLinkForInstructions(req.params.token);
+  if (!link) {
+    return res.status(404).json({ error: 'Link not found' });
+  }
+  // Instructions edited in the web UI by the link's owner win; the
+  // host-mounted folder is the fallback.
+  const edited = await loadGuestInstructions(
+    req.query.lang,
+    getUserInstructionsDir(link.userId)
+  );
+  const instructions = edited.html !== null
+    ? edited
+    : await loadGuestInstructions(req.query.lang);
+  res.set('Cache-Control', 'no-store');
+  res.json(instructions);
+}));
+
+/**
+ * Image (or PDF) referenced by the guest instructions: the link owner's
+ * uploaded images first, then the host-mounted instructions directory.
+ * @api GET /api/guest/:token/instructions/assets/*
+ * @access Public (guest token that is valid or not started yet)
+ * @success 200 file contents
+ * @error 404 Link or file not found
+ */
+router.get('/guest/:token/instructions/assets/*', asyncHandler(async (req, res) => {
+  const link = await findLinkForInstructions(req.params.token);
+  if (!link) {
+    return res.status(404).json({ error: 'Link not found' });
+  }
+  const requested = (req.params as Record<string, string>)[0];
+  // The host-mounted fallback must never reach into the per-account storage,
+  // even when both folders are configured to overlap.
+  const asset =
+    (await resolveGuestAsset(requested, getUserInstructionsDir(link.userId))) ??
+    (await resolveGuestAsset(requested, undefined, getManagedUsersDir()));
+  if (!asset) {
+    return res.status(404).json({ error: 'File not found' });
+  }
+  res.set({
+    'Content-Type': asset.contentType,
+    'Cache-Control': 'private, max-age=300',
+    // Assets are opened directly by URL too: never let them run scripts.
+    'Content-Security-Policy': "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox"
+  });
+  res.sendFile(asset.filePath);
 }));
 
 /**

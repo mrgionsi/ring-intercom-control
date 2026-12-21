@@ -585,6 +585,76 @@ textarea {
   font: inherit;
 }
 
+.guest-instructions {
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #dce9e9;
+  border-radius: 12px;
+  background: #f8fcfc;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.guest-instructions > :first-child {
+  margin-top: 0;
+}
+
+.guest-instructions > :last-child {
+  margin-bottom: 0;
+}
+
+.guest-instructions h1,
+.guest-instructions h2,
+.guest-instructions h3,
+.guest-instructions h4 {
+  color: var(--accent-dark);
+  line-height: 1.25;
+  margin: 14px 0 6px;
+}
+
+.guest-instructions h1 { font-size: 22px; }
+.guest-instructions h2 { font-size: 19px; }
+.guest-instructions h3 { font-size: 17px; }
+
+.guest-instructions ul,
+.guest-instructions ol {
+  padding-left: 22px;
+}
+
+.guest-instructions a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.guest-instructions img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin: 8px 0;
+}
+
+.guest-instructions figure {
+  margin: 8px 0;
+}
+
+.guest-instructions figcaption {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.guest-instructions table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.guest-instructions th,
+.guest-instructions td {
+  border: 1px solid #dce9e9;
+  padding: 6px 8px;
+  text-align: left;
+}
+
 .guest-status-row {
   display: flex;
   justify-content: space-between;
@@ -1149,4 +1219,106 @@ pre {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* Guest page instructions editor (Guest Links page) */
+.guest-instructions-editor .editor-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.editor-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #c3d7d7;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: #f6fbfb;
+  color: var(--accent-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.editor-lang.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.editor-lang-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--success);
+}
+
+.editor-lang.active .editor-lang-dot {
+  background: #fff;
+}
+
+.editor-note {
+  margin: 0 0 8px;
+}
+
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid #dce9e9;
+  border-bottom: none;
+  border-radius: 12px 12px 0 0;
+  background: #f1f7f7;
+}
+
+.editor-toolbar .editor-tool {
+  min-width: 38px;
+  justify-content: center;
+}
+
+.editor-unlink {
+  text-decoration: line-through;
+}
+
+.editor-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 4px;
+  background: #c3d7d7;
+}
+
+.guest-instructions.editor-area {
+  min-height: 220px;
+  max-height: 560px;
+  overflow-y: auto;
+  margin: 0 0 12px;
+  border-radius: 0 0 12px 12px;
+  background: #fff;
+  outline: none;
+  cursor: text;
+}
+
+.guest-instructions.editor-area:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(15, 111, 111, 0.15);
+}
+
+.guest-instructions.editor-area:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+}
+
+.guest-instructions.editor-area img {
+  max-width: min(100%, 520px);
+}
+
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

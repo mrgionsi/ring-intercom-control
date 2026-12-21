@@ -138,6 +138,7 @@
   },
   "guest": {
     "title": "Gästezugang",
+    "instructions": "Check-in-Anleitung",
     "welcome": "Willkommen! Verwende den Button zum Entriegeln.",
     "starts": "Start",
     "expires": "Läuft ab",
@@ -245,5 +246,40 @@
   },
   "adminUsers": {
     "rows": "Zeilen"
+  },
+  "guest_instructions": {
+    "title": "Anleitung auf der Gastseite",
+    "hint": "Check-in-Anleitung, die auf jeder Gastseite direkt unter der Sprachauswahl angezeigt wird: Anfahrt, ein Foto der Haustür, Stockwerk, WLAN… Schreibe einen Text pro Sprache.",
+    "lang_default": "Andere Sprachen",
+    "default_note": "Wird Gästen angezeigt, deren Sprache keinen eigenen Text hat.",
+    "toolbar": "Formatierung",
+    "heading": "Überschrift",
+    "subheading": "Zwischenüberschrift",
+    "paragraph": "Normaler Text",
+    "bold": "Fett",
+    "italic": "Kursiv",
+    "bullets": "Aufzählung",
+    "numbers": "Nummerierte Liste",
+    "link": "Link einfügen",
+    "unlink": "Link entfernen",
+    "image": "Bild einfügen",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "link_prompt": "Linkadresse (Webseite, E-Mail oder Telefonnummer):",
+    "link_invalid": "Verwende eine Webadresse, E-Mail-Adresse oder Telefonnummer.",
+    "image_alt_prompt": "Kurze Bildbeschreibung (optional, wird von Screenreadern vorgelesen):",
+    "placeholder": "Schreibe die Check-in-Anleitung für deine Gäste…",
+    "has_content": "Anleitung vorhanden",
+    "save": "Speichern",
+    "saving": "Speichern…",
+    "saved": "Anleitung gespeichert.",
+    "save_failed": "Anleitung konnte nicht gespeichert werden.",
+    "discard": "Änderungen verwerfen",
+    "clear": "Löschen",
+    "clear_confirm": "Anleitung für diese Sprache löschen?",
+    "cleared": "Anleitung gelöscht.",
+    "unsaved_confirm": "Es gibt ungespeicherte Änderungen. Sprache wechseln und sie verwerfen?",
+    "upload_failed": "Bild-Upload fehlgeschlagen.",
+    "load_failed": "Anleitung konnte nicht geladen werden."
   }
 }

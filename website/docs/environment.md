@@ -48,6 +48,9 @@ These variables are read by `docker-compose/docker-compose.yml`.
   - Required; bcrypt hash for bootstrap admin password
 - `CLIENT_ORIGIN`
   - Allowed browser origin for CORS (for example `http://localhost:5173`)
+- `GUEST_INSTRUCTIONS_DIR`
+  - Folder with the guest check-in instructions inside the backend container (Compose: `/app/guest-instructions`, bind-mounted read-only from `docker-compose/guest-instructions`)
+  - See [Guest Check-in Instructions](./guest-instructions)
 
 ### Frontend runtime (compose-provided)
 
@@ -57,7 +60,7 @@ These variables are read by `docker-compose/docker-compose.yml`.
 - `PROXY_TIMEOUT_MS`
   - Timeout for frontend server proxy requests to backend (milliseconds)
 - `MAX_BODY_BYTES`
-  - Maximum proxied API request body size accepted by the frontend server
+  - Maximum proxied API request body size accepted by the frontend server (default `6291456`; keep it above 5 MB so guest instruction images can be uploaded)
 
 ### Portainer / Traefik-specific variables
 
@@ -81,6 +84,8 @@ Backend process variables and defaults:
 - `SESSION_DB_FILE` (default: `session.db`)
 - `UNLOCK_EVENTS_MAX` (default: `10000`; must be a positive integer)
 - `LOG_LEVEL` (default: `info`; one of `error`, `warn`, `info`, `debug`, case-insensitive; unknown values fall back to `info` with a warning)
+- `GUEST_INSTRUCTIONS_DIR` (default: `./guest-instructions`; folder with `<lang>.html` guest instructions and their images, see [Guest Check-in Instructions](./guest-instructions))
+- `GUEST_INSTRUCTIONS_DATA_DIR` (default: `guest-instructions-data` next to `DB_PATH`, i.e. `/data/guest-instructions-data` in Docker; must not overlap `GUEST_INSTRUCTIONS_DIR`; writable folder for instructions and images edited on the Links page)
 
 ## Frontend browser app (`frontend/src/api.ts`)
 
@@ -96,7 +101,7 @@ Variables used by the production frontend Node server:
 - `BACKEND_URL`
   - Backend origin used for proxying `/api/*` requests (required in container setup)
 - `PROXY_TIMEOUT_MS` (default: `15000`)
-- `MAX_BODY_BYTES` (default: `1048576`)
+- `MAX_BODY_BYTES` (default: `6291456`, 6 MiB, enough for 5 MB image uploads in the guest instructions editor)
 - Optional HTTPS (see [Deployment → HTTPS without a reverse proxy](./deployment#https-without-a-reverse-proxy)):
   - `SSL_CERT_PATH` (default: `/certs/cert.pem`), `SSL_KEY_PATH` (default: `/certs/key.pem`)
   - `ENABLE_SSL` (default: `false`)

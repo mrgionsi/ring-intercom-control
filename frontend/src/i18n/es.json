@@ -138,6 +138,7 @@
   },
   "guest": {
     "title": "Acceso de Invitados",
+    "instructions": "Instrucciones de check-in",
     "welcome": "¡Bienvenido! Usa el botón para desbloquear.",
     "starts": "Desde",
     "expires": "Expira",
@@ -245,5 +246,40 @@
   },
   "adminUsers": {
     "rows": "Filas"
+  },
+  "guest_instructions": {
+    "title": "Instrucciones de la página del huésped",
+    "hint": "Instrucciones de check-in que se muestran en cada página de huésped justo debajo del selector de idioma: cómo llegar, una foto de la puerta, el piso, el Wi-Fi… Escribe un texto por idioma.",
+    "lang_default": "Otros idiomas",
+    "default_note": "Se muestra a los huéspedes cuyo idioma no tiene texto propio.",
+    "toolbar": "Formato",
+    "heading": "Título",
+    "subheading": "Subtítulo",
+    "paragraph": "Texto normal",
+    "bold": "Negrita",
+    "italic": "Cursiva",
+    "bullets": "Lista con viñetas",
+    "numbers": "Lista numerada",
+    "link": "Insertar enlace",
+    "unlink": "Quitar enlace",
+    "image": "Insertar imagen",
+    "undo": "Deshacer",
+    "redo": "Rehacer",
+    "link_prompt": "Dirección del enlace (página web, correo o teléfono):",
+    "link_invalid": "Usa una dirección web, un correo o un número de teléfono.",
+    "image_alt_prompt": "Descripción breve de la imagen (opcional, la leen los lectores de pantalla):",
+    "placeholder": "Escribe las instrucciones de check-in para tus huéspedes…",
+    "has_content": "Tiene instrucciones",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Instrucciones guardadas.",
+    "save_failed": "No se pudieron guardar las instrucciones.",
+    "discard": "Descartar cambios",
+    "clear": "Eliminar",
+    "clear_confirm": "¿Eliminar las instrucciones de este idioma?",
+    "cleared": "Instrucciones eliminadas.",
+    "unsaved_confirm": "Hay cambios sin guardar. ¿Cambiar de idioma y perderlos?",
+    "upload_failed": "No se pudo subir la imagen.",
+    "load_failed": "No se pudieron cargar las instrucciones."
   }
 }

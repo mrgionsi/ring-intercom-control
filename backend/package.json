@@ -44,8 +44,8 @@
   },
   "overrides": {
     "sqlite3": "$sqlite3",
-    "tar": "^8.0.2",
-    "esbuild": "^0.28.1",
+    "tar": "^8.1.12",
+    "esbuild": "^0.28.2",
     "node-gyp": "^13.2.0"
   }
 }

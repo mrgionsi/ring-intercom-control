@@ -29,7 +29,7 @@ export interface SqlClient {
 }
 
 export type DbOptions =
-  | { client: 'sqlite'; filename: string }
+  | { client: 'sqlite'; filename: string; readonly?: boolean }
   | { client: 'postgres'; connectionString?: string };
 
 /** Rewrite `?` placeholders to `$n`, leaving quoted strings/identifiers alone. */
@@ -213,7 +213,9 @@ export async function openSqlClient(options: DbOptions): Promise<SqlClient> {
 
   const db = await open({
     filename: options.filename,
-    driver: sqlite3.Database
+    driver: sqlite3.Database,
+    // Read-only also means a missing file is an error instead of a new empty DB.
+    ...(options.readonly ? { mode: sqlite3.OPEN_READONLY } : {})
   });
   await db.exec('PRAGMA foreign_keys = ON');
   return new SqliteClient(db);

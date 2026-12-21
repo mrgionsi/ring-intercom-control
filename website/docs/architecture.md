@@ -17,7 +17,7 @@ Live docs URL: `https://mrgionsi.github.io/ring-intercom-control/`
 1. User authenticates against backend session auth.
 2. Frontend calls backend `/api/*` endpoints.
 3. Backend decrypts Ring refresh token and performs Ring API operations.
-4. Data and sessions are persisted in SQLite (`data.db`, `session.db`) by default, or in Postgres when `DB_CLIENT=postgres` (see [Environment Variables](./environment#database)). All SQL lives in `backend/src/db.ts`, behind the small adapter in `backend/src/dbClient.ts`.
+4. Data and sessions are persisted in SQLite (`data.db`, `session.db`) by default, or in Postgres when `DB_CLIENT=postgres` (see [Environment Variables](./environment#database)). All SQL lives in `backend/src/db.ts`, behind the small adapter in `backend/src/dbClient.ts`; `backend/src/migrateSqliteToPostgres.ts` copies SQLite data into Postgres.
 
 ## Data model highlights
 

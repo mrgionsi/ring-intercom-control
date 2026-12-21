@@ -38,9 +38,18 @@ These variables are read by `docker-compose/docker-compose.yml`.
   - SQLite database path inside the backend container (Compose default: `/data/data.db`)
 - `SESSION_DB_FILE`
   - SQLite session database filename stored next to `DB_PATH` (Compose default: `session.db`)
+- `DB_CLIENT`
+  - `sqlite` (default) or `postgres` (see [Database](#database))
+- `COMPOSE_PROFILES`
+  - Set to `postgres` to start the bundled `postgres` service
 - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
-  - Only used with `docker-compose/docker-compose.postgres.yml` (see [Database](#database));
-    `POSTGRES_PASSWORD` is required there, the others default to `ring` / `ring_intercom`
+  - Credentials of the bundled `postgres` service; `POSTGRES_PASSWORD` is
+    required with the `postgres` profile, the others default to `ring` /
+    `ring_intercom`. Use letters and digits in the password (or URL-encode it),
+    because it is placed in the connection URL
+- `DATABASE_URL`
+  - Optional; defaults to the bundled `postgres` service. Set it to use an
+    external Postgres server
 - `SESSION_SECRET`
   - Required; session signing secret
 - `MASTER_KEY`
@@ -118,21 +127,57 @@ schema is created (or upgraded) automatically on startup.
   named `session`. `DB_PATH` and `SESSION_DB_FILE` are ignored.
 - The backend exits at startup if it cannot connect.
 
-With Docker Compose, `docker-compose/docker-compose.postgres.yml` adds a
-`postgres` service and points the backend at it:
+### Postgres with Docker Compose
+
+`docker-compose/docker-compose.yml` includes a `postgres` service
+(`postgres:17-alpine`, data on the `ring-intercom-postgres` volume) that only
+starts with the `postgres` profile. In `docker-compose/.env`:
+
+```env
+DB_CLIENT=postgres
+COMPOSE_PROFILES=postgres
+POSTGRES_PASSWORD=replace-with-random-password
+```
+
+Then `docker compose up -d`. The backend waits for Postgres to be healthy and
+connects to it through the default `DATABASE_URL`. For an external server, set
+`DB_CLIENT=postgres` and `DATABASE_URL` and leave `COMPOSE_PROFILES` unset.
+
+### Copying existing SQLite data to Postgres
+
+The backend includes a one-off command that copies all data from the SQLite
+file into Postgres:
+
+- every app table (settings, users, Ring accounts and tokens, guest links and
+  templates, unlock events, login attempts and audit, device health history);
+- row ids are kept, and Postgres id sequences are moved past them;
+- one transaction: if anything fails, no data is written;
+- the SQLite file is opened read-only and never changed;
+- it refuses to run if the Postgres tables already contain data, unless you
+  pass `--replace`, which deletes that data first;
+- login sessions are not copied, so users log in again.
+
+With Docker Compose, after switching `.env` to Postgres as above:
 
 ```bash
 cd docker-compose
-# set POSTGRES_PASSWORD (and optionally POSTGRES_USER / POSTGRES_DB) in .env
-docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+docker compose up -d
+docker compose exec backend /nodejs/bin/node dist/scripts/migrate-sqlite-to-postgres.js
+docker compose restart backend
 ```
 
-### Switching an existing install
+Run it before anyone logs in to the Postgres-backed app; otherwise add
+`--replace`. By default it reads `DB_PATH` and writes to `DATABASE_URL`;
+override with `--from <file>` and `--to <url>`.
 
-Moving existing data from SQLite to Postgres is **not supported yet**: a new
-Postgres database starts empty, so users, Ring accounts and guest links must be
-created again. Your SQLite file is left untouched, so you can switch back by
-removing `DB_CLIENT=postgres`.
+Outside Docker, from `backend/` with the usual `.env`:
+
+```bash
+npm run migrate:sqlite-to-postgres -- --from ./data.db --to postgres://user:pass@host:5432/db
+```
+
+To go back to SQLite, set `DB_CLIENT=sqlite` (and remove
+`COMPOSE_PROFILES=postgres`). Changes made while on Postgres are not copied back.
 
 ## Frontend browser app (`frontend/src/api.ts`)
 

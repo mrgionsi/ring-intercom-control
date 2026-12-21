@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rmSync } from 'fs';
+import { existsSync, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import sqlite3 from 'sqlite3';
@@ -8,6 +8,7 @@ import pg from 'pg';
 
 import * as db from '../src/db.js';
 import { toPgDdl, toPgPlaceholders, type DbOptions } from '../src/dbClient.js';
+import { migrateSqliteToPostgres } from '../src/migrateSqliteToPostgres.js';
 
 const APP_TABLES = [
   'device_health_history',
@@ -267,5 +268,92 @@ describe('existing SQLite data files', () => {
     expect(await db.listRingAccountsForUser(user!.id)).toHaveLength(1);
     const columns = await db.getDb().columnNames('guest_links');
     expect(columns).toEqual(expect.arrayContaining(['user_id', 'ring_account_id', 'starts_at']));
+  });
+});
+
+describe('SQLite to Postgres data migration', () => {
+  const sourcePath = tempSqlitePath('migrate-src');
+
+  afterAll(async () => {
+    await db.closeDb();
+    rmSync(sourcePath, { force: true });
+  });
+
+  it('refuses a missing SQLite file without creating it', async () => {
+    const missingPath = tempSqlitePath('missing');
+    await expect(
+      migrateSqliteToPostgres({ sqliteFile: missingPath, postgresUrl: 'postgres://unused' })
+    ).rejects.toThrow(/not found/);
+    expect(existsSync(missingPath)).toBe(false);
+  });
+
+  it.skipIf(!pgUrl)('copies all data, keeps ids and moves sequences on', async () => {
+    // Seed a SQLite database through the normal data-access functions.
+    await db.initDb({ client: 'sqlite', filename: sourcePath });
+    await db.setSetting('rate_limit_guest_per_min', '5');
+    const user = await db.createUser({ username: 'mig', passwordHash: 'hash', firstName: 'Mi' });
+    const account = await db.createRingAccount(user.id, 'Home');
+    await db.setRingAccountToken(user.id, account.id, 'enc');
+    const link = await db.createGuestLink({
+      token: 'mig-tok',
+      userId: user.id,
+      ringAccountId: account.id,
+      intercomId: 'ic',
+      startsAt: '2030-01-01T00:00:00.000Z',
+      expiresAt: '2030-01-02T00:00:00.000Z'
+    });
+    await db.recordUnlockEvent({
+      userId: user.id,
+      intercomId: 'ic',
+      source: 'guest',
+      guestLinkId: link.id,
+      success: true
+    });
+    await db.recordLoginFailure('mig', 1, null);
+    await db.recordLoginAudit({ username: 'mig', success: false });
+    await db.createGuestLinkTemplate({ userId: user.id, name: 'Day', durationHours: 24 });
+    await db.recordDeviceHealthSample({ userId: user.id, intercomId: 'ic', rssi: -40 });
+    await db.closeDb();
+
+    const reset = new pg.Client({ connectionString: pgUrl });
+    await reset.connect();
+    await reset.query(`DROP TABLE IF EXISTS ${APP_TABLES.join(', ')} CASCADE`);
+    await reset.end();
+
+    const result = await migrateSqliteToPostgres({ sqliteFile: sourcePath, postgresUrl: pgUrl! });
+    expect(result).toMatchObject({
+      settings: 1,
+      users: 1,
+      ring_accounts: 1,
+      guest_links: 1,
+      unlock_events: 1,
+      login_attempts: 1,
+      login_audit: 1,
+      guest_link_templates: 1,
+      device_health_history: 1
+    });
+
+    await db.initDb({ client: 'postgres', connectionString: pgUrl });
+    expect(await db.getSetting('rate_limit_guest_per_min')).toBe('5');
+    const migrated = await db.getUserByUsername('mig');
+    expect(migrated).toMatchObject({ id: user.id, first_name: 'Mi' });
+    expect(await db.getRingAccountToken(user.id, account.id)).toBe('enc');
+    expect((await db.getGuestLinkByToken('mig-tok'))?.id).toBe(link.id);
+    expect(await db.countUnlockEventsForUser(user.id)).toBe(1);
+    // New rows get ids after the copied ones.
+    const next = await db.createUser({ username: 'after', passwordHash: 'hash' });
+    expect(next.id).toBeGreaterThan(user.id);
+    await db.closeDb();
+
+    // A database with data is refused unless --replace is given.
+    await expect(
+      migrateSqliteToPostgres({ sqliteFile: sourcePath, postgresUrl: pgUrl! })
+    ).rejects.toThrow(/already has data/);
+    const replaced = await migrateSqliteToPostgres({
+      sqliteFile: sourcePath,
+      postgresUrl: pgUrl!,
+      replace: true
+    });
+    expect(replaced.users).toBe(1);
   });
 });

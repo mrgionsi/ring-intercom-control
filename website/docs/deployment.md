@@ -48,16 +48,26 @@ Notes:
 
 ### Using Postgres
 
-SQLite is the default. To store data in Postgres, set `POSTGRES_PASSWORD` in
-`.env` and add the Postgres override:
+SQLite is the default. To store data in the bundled Postgres service, add to
+`.env`:
 
-```bash
-docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+```env
+DB_CLIENT=postgres
+COMPOSE_PROFILES=postgres
+POSTGRES_PASSWORD=replace-with-random-password
 ```
 
-To use an existing Postgres server instead, set `DB_CLIENT=postgres` and
-`DATABASE_URL` on the backend service. Existing SQLite data is not copied over;
-see [Database](./environment#database).
+and run `docker compose up -d`. To move an existing SQLite install, copy its
+data once Postgres is up:
+
+```bash
+docker compose exec backend /nodejs/bin/node dist/scripts/migrate-sqlite-to-postgres.js
+docker compose restart backend
+```
+
+See [Database](./environment#database) for external servers and migration
+details. `docker-compose.portainer.yml` does not include Postgres; to use one
+there, set `DB_CLIENT=postgres` and `DATABASE_URL` on the backend service.
 
 ## Deploy via Portainer
 

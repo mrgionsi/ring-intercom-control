@@ -183,6 +183,19 @@ describe('doorbell rings', () => {
   });
 });
 
+it('logs failures the Ring library only reports to its own logger', async () => {
+  const { logError } = await import('ring-client-api/util');
+  const { logger } = await import('../src/logger.js');
+  const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+  logError('Failed to connect push notification receiver');
+  logError({ headers: { authorization: 'secret' } } as any);
+  expect(warn.mock.calls.map(([line]) => line)).toEqual([
+    'Ring: Failed to connect push notification receiver',
+    'Ring: [object Object]'
+  ]);
+  warn.mockRestore();
+});
+
 describe('push delivery', () => {
   it('removes expired subscriptions but keeps ones that failed temporarily', async () => {
     const { user, sub } = await newUser();

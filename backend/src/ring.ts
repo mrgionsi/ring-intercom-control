@@ -1,4 +1,5 @@
 import { RingApi } from 'ring-client-api';
+import { useLogger as setRingLogger } from 'ring-client-api/util';
 import { decrypt, encrypt } from './crypto.js';
 import { describeError, logger } from './logger.js';
 import {
@@ -31,6 +32,14 @@ type RingSummary = {
     data: unknown;
   }>;
 };
+
+// The library reports some failures only here, for example when it cannot
+// connect to the service that announces rings. describeError keeps response
+// objects, which can hold tokens, out of the log.
+setRingLogger({
+  logInfo: (...message) => logger.debug(`Ring: ${message.map(describeError).join(' ')}`),
+  logError: (message) => logger.warn(`Ring: ${describeError(message)}`)
+});
 
 const ringApiByUser = new Map<string, RingApi>();
 const ringInitByUser = new Map<string, Promise<RingApi>>();

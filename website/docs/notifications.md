@@ -42,8 +42,9 @@ use and stores them in the database.
 
 **The test arrives, but rings do not.** The backend is not hearing from Ring.
 Look for `Listening for rings from N intercom(s)` in its log. If the line is
-there, check that port 5228 and `mtalk.google.com` are not blocked by a
-firewall or DNS filter. If it says `Cannot listen for rings`, the Ring account
+there but followed by `Ring: Failed to connect push notification receiver` or
+`Ring: Connection to the push notification server has failed`, check that port
+5228 and `mtalk.google.com` are not blocked by a firewall or DNS filter. If it says `Cannot listen for rings`, the Ring account
 could not be reached; the backend tries again every 5 minutes. Each ring it
 does receive is logged as `Intercom ... rang`.
 

@@ -38,4 +38,8 @@ ENV HTTPS_PORT=8443
 EXPOSE 5173 8443
 USER nonroot
 
+# Healthy means the server answers. Compose files may override this.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["/nodejs/bin/node", "-e", "require('http').get('http://127.0.0.1:'+(process.env.PORT||5173)+'/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+
 CMD ["server.mjs"]

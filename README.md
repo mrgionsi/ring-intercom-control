@@ -35,6 +35,7 @@ Published docs:
 - Doorbell notifications on your phone or computer when someone rings the intercom
 - Admin/user role model
 - Audit trails for unlocks and login attempts
+- Backup and restore commands ([docs](website/docs/database.md#backups))
 
 ## UI Preview
 

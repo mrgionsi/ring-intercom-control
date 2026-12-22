@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { config } from '../config.js';
-import { logger } from '../logger.js';
+import { describeError, logger } from '../logger.js';
 import {
   clearLoginFailures,
   createAdminUserIfMissing,
@@ -10,6 +10,7 @@ import {
   recordLoginFailure,
   recordLoginAudit
 } from '../db.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
 
 const router = Router();
 
@@ -27,7 +28,7 @@ const LOCKOUT_MINUTES = 15;
  * @error 403 User is disabled
  * @error 423 Account locked
  */
-router.post('/login', async (req, res) => {
+router.post('/login', asyncHandler(async (req, res) => {
   const { username, password } = req.body ?? {};
   if (!username || !password) {
     return res.status(400).json({ error: 'Missing credentials' });
@@ -160,7 +161,7 @@ router.post('/login', async (req, res) => {
 
   logger.info(`User "${user.username}" logged in from ${req.ip}`);
   return res.json({ ok: true, username: user.username, role: 'user' });
-});
+}));
 
 /**
  * Destroy the current authenticated session.
@@ -172,7 +173,7 @@ router.post('/logout', (req, res) => {
   const username = req.session.auth?.username;
   req.session.destroy((err) => {
     if (err) {
-      logger.error('Failed to destroy session on logout', err);
+      logger.error(`Failed to destroy session on logout: ${describeError(err)}`);
     } else {
       logger.debug(`Session destroyed for "${username ?? 'anonymous'}"`);
     }

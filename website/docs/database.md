@@ -21,7 +21,7 @@ between releases.
 | Setup | Nothing to configure | A Postgres server (bundled in Compose, or your own) |
 | Storage | One file on the `/data` volume | Postgres database |
 | Good for | A single host, small to medium installs | Existing Postgres infrastructure, managed databases, central backups |
-| Backups | Copy the file | `pg_dump` or your provider's backups |
+| Backups | [Built-in command](#backups) | [Built-in command](#backups), `pg_dump` or your provider's backups |
 
 Both store exactly the same data and behave the same in the app. You can start
 on SQLite and move to Postgres later (see
@@ -221,44 +221,64 @@ made while running on Postgres are not copied back.
 
 ## Backups
 
-Backups contain password hashes and the encrypted Ring refresh tokens. Store
-them as carefully as the live data, and keep `MASTER_KEY` too: without it the
-Ring tokens in a restored backup cannot be decrypted.
+The backend includes commands to back up and restore everything: all tables,
+and the guest instructions and photos edited in the app. The backup is one
+compressed file that does not depend on the database type, so a SQLite backup
+can be restored into Postgres and the other way round.
 
-### SQLite
+A backup contains password hashes and the encrypted Ring refresh tokens. Store
+it as carefully as the live data, and keep `MASTER_KEY` too: without it the
+Ring tokens in a restored backup cannot be decrypted. Your `.env` and the
+host-mounted `guest-instructions` folder are not part of the backup.
 
-Stop the backend briefly so the file is consistent, copy it out of the
-container, and start the backend again:
+### Back up
+
+The backend can keep running. The file is written on the host:
+
+```bash
+cd docker-compose
+docker compose exec -T backend /nodejs/bin/node dist/scripts/backup.js > ring-$(date +%F).backup.gz
+```
+
+Check that it ends with `Backup complete`. Without Docker, from `backend/`:
+
+```bash
+npm run backup -- --out ../ring.backup.gz
+```
+
+### Restore
+
+Stop the backend first, then restore and start it again:
 
 ```bash
 cd docker-compose
 docker compose stop backend
-docker compose cp backend:/data/data.db ./data-$(date +%F).db
+docker compose run --rm -T backend dist/scripts/restore.js < ring-YYYY-MM-DD.backup.gz
 docker compose start backend
 ```
 
-To restore, stop the backend, copy the file back with
-`docker compose cp ./data-YYYY-MM-DD.db backend:/data/data.db`, and start it.
+Without Docker: `npm run restore -- --from ../ring.backup.gz`.
 
-### Postgres (bundled service)
+- Existing data is never overwritten by accident: the command stops if there
+  is any. Add `--replace` to **delete the current data** and use the backup
+  instead.
+- The database is restored in one transaction. If that fails, the current data
+  is left as it was.
+- Everyone has to log in again.
+- If the backup was made with a different `MASTER_KEY`, the command stops. Set
+  the original key, or add `--ignore-master-key` and reconnect the Ring
+  accounts afterwards.
+- Restore with the release that made the backup or a newer one.
 
-```bash
-cd docker-compose
-docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > ring-$(date +%F).dump
-```
-
-To restore into the same database (this replaces its current contents):
-
-```bash
-docker compose stop backend
-docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < ring-YYYY-MM-DD.dump
-docker compose start backend
-```
-
-For your own Postgres server, use your usual `pg_dump` tooling or your
-provider's backups.
+With Postgres you can also use `pg_dump`, `pg_restore` or your provider's
+backups. They do not include the guest instructions edited in the app, which
+are files on the `/data` volume.
 
 ## Troubleshooting
+
+**The backend container is `unhealthy`.** The health check
+(`/api/health`) also queries the database. Look for `Health check failed` in
+the backend log. The backend reconnects by itself once the database is back.
 
 **The backend exits at startup with `ECONNREFUSED` or `getaddrinfo ENOTFOUND postgres`.**
 The backend can't reach Postgres. With Compose, check that `COMPOSE_PROFILES=postgres`

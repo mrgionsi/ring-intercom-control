@@ -2,6 +2,8 @@ import sqlite3 from 'sqlite3';
 import { open, Database } from 'sqlite';
 import pg from 'pg';
 
+import { logger } from './logger.js';
+
 export type DbDialect = 'sqlite' | 'postgres';
 
 export type SqlParam = string | number | null | boolean;
@@ -204,6 +206,11 @@ export async function openSqlClient(options: DbOptions): Promise<SqlClient> {
     const pool = new pg.Pool({
       connectionString: options.connectionString || undefined,
       types: pgTypes
+    });
+    // Emitted when an idle connection breaks, for example when Postgres
+    // restarts. The pool replaces it; without a listener the process would exit.
+    pool.on('error', (error) => {
+      logger.warn(`Lost an idle Postgres connection: ${error.message}`);
     });
     // Fail fast on bad credentials/host instead of at the first request.
     try {

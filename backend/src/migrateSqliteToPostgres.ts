@@ -33,7 +33,7 @@ const SERIAL_TABLES = [
   'push_subscriptions'
 ];
 
-// Postgres allows at most 65535 bind parameters per statement.
+// Postgres allows at most 65535 bind parameters per statement, SQLite 32766.
 const MAX_PARAMS_PER_INSERT = 30000;
 
 export type MigrationOptions = {
@@ -106,11 +106,7 @@ export async function migrateSqliteToPostgres(
         log(`${table}: ${result[table]} rows`);
       }
 
-      for (const table of SERIAL_TABLES) {
-        await tx.get(
-          `SELECT setval(pg_get_serial_sequence('${table}', 'id'), COALESCE(MAX(id), 0) + 1, false) FROM ${table}`
-        );
-      }
+      await resetSequences(tx);
 
       const copied = await countRows(tx, MIGRATED_TABLES);
       for (const table of MIGRATED_TABLES) {
@@ -147,8 +143,28 @@ async function copyTable(source: SqlClient, target: SqlClient, table: string): P
   const rows = await source.all<Record<string, SqlParam>>(
     `SELECT ${columns.join(', ')} FROM ${table}`
   );
-  if (rows.length === 0) return 0;
+  await insertRows(target, table, columns, rows);
+  return rows.length;
+}
 
+/** After inserting rows with their ids, make new rows continue after them. */
+export async function resetSequences(client: SqlClient): Promise<void> {
+  // SQLite keeps track of explicitly inserted ids by itself.
+  if (client.dialect !== 'postgres') return;
+  for (const table of SERIAL_TABLES) {
+    await client.get(
+      `SELECT setval(pg_get_serial_sequence('${table}', 'id'), COALESCE(MAX(id), 0) + 1, false) FROM ${table}`
+    );
+  }
+}
+
+/** Insert rows in batches. Table and column names must be trusted. */
+export async function insertRows(
+  target: SqlClient,
+  table: string,
+  columns: string[],
+  rows: Array<Record<string, SqlParam>>
+): Promise<void> {
   const batchSize = Math.max(1, Math.floor(MAX_PARAMS_PER_INSERT / columns.length));
   const rowPlaceholder = `(${columns.map(() => '?').join(', ')})`;
   for (let start = 0; start < rows.length; start += batchSize) {
@@ -159,5 +175,4 @@ async function copyTable(source: SqlClient, target: SqlClient, table: string): P
       ...params
     );
   }
-  return rows.length;
 }

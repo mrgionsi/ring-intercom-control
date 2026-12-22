@@ -52,5 +52,10 @@ does receive is logged as `Intercom ... rang`.
 notifications from the browser and that no focus mode is active, then turn
 notifications off and on again.
 
+On a Mac, Chrome has two entries under **System Settings > Notifications**:
+**Google Chrome** and **Google Chrome Helper (Alerts)**. Allow both. Doorbell
+notifications stay on screen until dismissed, so Chrome sends them through the
+second one. If it is off, the app still reports the test as sent.
+
 **Nothing arrives after restoring a backup or changing `MASTER_KEY`.** Turn
 notifications off and on again on each device.

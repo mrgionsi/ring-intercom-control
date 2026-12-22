@@ -196,6 +196,18 @@ it('logs failures the Ring library only reports to its own logger', async () => 
   warn.mockRestore();
 });
 
+it('leaves push contents out of the log', async () => {
+  const { logDebug } = await import('ring-client-api/util');
+  const { logger } = await import('../src/logger.js');
+  const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {});
+  logDebug('Received push notification in unknown format');
+  logDebug(JSON.stringify({ data: { address: 'private' } }));
+  expect(debug.mock.calls.map(([line]) => line)).toEqual([
+    'Ring: Received push notification in unknown format'
+  ]);
+  debug.mockRestore();
+});
+
 describe('push delivery', () => {
   it('removes expired subscriptions but keeps ones that failed temporarily', async () => {
     const { user, sub } = await newUser();

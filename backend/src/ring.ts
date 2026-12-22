@@ -1,5 +1,5 @@
 import { RingApi } from 'ring-client-api';
-import { useLogger as setRingLogger } from 'ring-client-api/util';
+import { enableDebug as enableRingDebug, useLogger as setRingLogger } from 'ring-client-api/util';
 import { decrypt, encrypt } from './crypto.js';
 import { describeError, logger } from './logger.js';
 import {
@@ -37,9 +37,18 @@ type RingSummary = {
 // connect to the service that announces rings. describeError keeps response
 // objects, which can hold tokens, out of the log.
 setRingLogger({
-  logInfo: (...message) => logger.debug(`Ring: ${message.map(describeError).join(' ')}`),
+  logInfo: (...message) => {
+    // The library also dumps whole push messages as JSON. Leave them out: they
+    // hold personal details.
+    if (typeof message[0] === 'string' && message[0].startsWith('{')) return;
+    logger.debug(`Ring: ${message.map(describeError).join(' ')}`);
+  },
   logError: (message) => logger.warn(`Ring: ${describeError(message)}`)
 });
+
+// Without this the library drops push messages it cannot decrypt or does not
+// recognise without a word. Its output goes to logger.debug above.
+enableRingDebug();
 
 const ringApiByUser = new Map<string, RingApi>();
 const ringInitByUser = new Map<string, Promise<RingApi>>();

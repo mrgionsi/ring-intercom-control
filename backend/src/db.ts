@@ -84,6 +84,16 @@ export type User = {
   created_at: string;
 };
 
+export type PushSubscriptionRow = {
+  id: number;
+  user_id: number;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  language: string;
+  created_at: string;
+};
+
 let db: SqlClient | null = null;
 const GUEST_LINK_COLUMNS = `
   id,
@@ -214,6 +224,17 @@ export async function initDb(options: DbOptions = dbOptionsFromConfig()): Promis
       created_at TEXT NOT NULL,
       FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      endpoint TEXT UNIQUE NOT NULL,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      language TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
   `);
 
   await ensureUsersProfileColumns();
@@ -243,6 +264,92 @@ export async function closeDb(): Promise<void> {
     db = null;
     await current.close();
   }
+}
+
+/** Save a browser's push subscription; a browser belongs to one user at a time. */
+export async function savePushSubscription(input: {
+  userId: number;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  language: string;
+}): Promise<void> {
+  await getDb().run(
+    `
+      INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, language, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(endpoint) DO UPDATE SET
+        user_id = excluded.user_id,
+        p256dh = excluded.p256dh,
+        auth = excluded.auth,
+        language = excluded.language
+    `,
+    input.userId,
+    input.endpoint,
+    input.p256dh,
+    input.auth,
+    input.language,
+    new Date().toISOString()
+  );
+}
+
+/** Subscriptions of a user; none while the user is disabled. */
+export async function listPushSubscriptionsForUser(
+  userId: number
+): Promise<PushSubscriptionRow[]> {
+  return await getDb().all<PushSubscriptionRow>(
+    `
+      SELECT ps.*
+      FROM push_subscriptions ps
+      JOIN users ON users.id = ps.user_id
+      WHERE ps.user_id = ? AND users.disabled = 0
+      ORDER BY ps.id
+    `,
+    userId
+  );
+}
+
+export async function hasPushSubscription(
+  userId: number,
+  endpoint: string
+): Promise<boolean> {
+  const row = await getDb().get<{ id: number }>(
+    'SELECT id FROM push_subscriptions WHERE user_id = ? AND endpoint = ?',
+    userId,
+    endpoint
+  );
+  return Boolean(row);
+}
+
+export async function deletePushSubscriptionForUser(
+  userId: number,
+  endpoint: string
+): Promise<void> {
+  await getDb().run(
+    'DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?',
+    userId,
+    endpoint
+  );
+}
+
+export async function deletePushSubscriptionByEndpoint(endpoint: string): Promise<void> {
+  await getDb().run('DELETE FROM push_subscriptions WHERE endpoint = ?', endpoint);
+}
+
+/** Connected Ring accounts whose owner is active and has notifications on. */
+export async function listDingAccounts(): Promise<Array<{ id: number; user_id: number }>> {
+  return await getDb().all<{ id: number; user_id: number }>(
+    `
+      SELECT ra.id, ra.user_id
+      FROM ring_accounts ra
+      JOIN users ON users.id = ra.user_id
+      WHERE ra.disabled = 0
+        AND ra.refresh_token IS NOT NULL
+        AND users.disabled = 0
+        AND EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = ra.user_id)
+      ORDER BY ra.id
+    `
+  );
 }
 
 export async function getSetting(key: string): Promise<string | null> {

@@ -1,4 +1,5 @@
 import { RingApi } from 'ring-client-api';
+import { enableDebug as enableRingDebug, useLogger as setRingLogger } from 'ring-client-api/util';
 import { decrypt, encrypt } from './crypto.js';
 import { describeError, logger } from './logger.js';
 import {
@@ -32,6 +33,23 @@ type RingSummary = {
   }>;
 };
 
+// The library reports some failures only here, for example when it cannot
+// connect to the service that announces rings. describeError keeps response
+// objects, which can hold tokens, out of the log.
+setRingLogger({
+  logInfo: (...message) => {
+    // The library also dumps whole push messages as JSON. Leave them out: they
+    // hold personal details.
+    if (typeof message[0] === 'string' && message[0].startsWith('{')) return;
+    logger.debug(`Ring: ${message.map(describeError).join(' ')}`);
+  },
+  logError: (message) => logger.warn(`Ring: ${describeError(message)}`)
+});
+
+// Without this the library drops push messages it cannot decrypt or does not
+// recognise without a word. Its output goes to logger.debug above.
+enableRingDebug();
+
 const ringApiByUser = new Map<string, RingApi>();
 const ringInitByUser = new Map<string, Promise<RingApi>>();
 
@@ -45,8 +63,18 @@ export function clearRingAccountCache(
 ): void {
   const key = accountCacheKey(userId, ringAccountId);
   logger.debug(`Clearing cached Ring API client for ${key}`);
+  const api = ringApiByUser.get(key);
   ringApiByUser.delete(key);
   ringInitByUser.delete(key);
+  if (api) disconnectRingApi(api);
+}
+
+/** Close a client's connections (push receiver, timers) so it can be discarded. */
+export function disconnectRingApi(api: RingApi): void {
+  // A plain disconnect() also clears timers shared by all clients in the
+  // process, so close this client's REST client separately.
+  api.disconnect({ preserveRestClient: true });
+  api.restClient.close();
 }
 
 export async function setRingAccountRefreshToken(
@@ -84,17 +112,25 @@ export async function getRingApiForAccount(
     return inflight;
   }
 
-  const init = (async () => {
+  let init!: Promise<RingApi>;
+  init = (async () => {
     logger.debug(`Connecting to Ring API for ${key}`);
     try {
       const refreshToken = await getRingAccountRefreshToken(userId, ringAccountId);
+      if (ringInitByUser.get(key) !== init) {
+        // The token was changed or removed while this one was being read.
+        return getRingApiForAccount(userId, ringAccountId);
+      }
       const api = new RingApi({ refreshToken });
 
       api.onRefreshTokenUpdated.subscribe(async ({ newRefreshToken }) => {
-        if (newRefreshToken) {
+        // Ignore a client that was replaced: its token must not overwrite the new one.
+        if (newRefreshToken && ringApiByUser.get(key) === api) {
           logger.debug(`Ring refresh token rotated for ${key}; persisting`);
           try {
-            await setRingAccountRefreshToken(userId, ringAccountId, newRefreshToken);
+            // Keep the client: it already uses the new token, and dropping it
+            // would also drop its doorbell listener.
+            await setRingAccountToken(userId, ringAccountId, encrypt(newRefreshToken));
           } catch (err) {
             logger.error(
               `Failed to persist rotated Ring refresh token for ${key}: ${describeError(err)}`
@@ -108,7 +144,7 @@ export async function getRingApiForAccount(
       logger.debug(`Ring API client ready for ${key}`);
       return api;
     } catch (err) {
-      ringInitByUser.delete(key);
+      if (ringInitByUser.get(key) === init) ringInitByUser.delete(key);
       logger.debug(`Ring API client init failed for ${key}: ${(err as Error)?.message ?? err}`);
       throw err;
     }
@@ -116,6 +152,49 @@ export async function getRingApiForAccount(
 
   ringInitByUser.set(key, init);
   return init;
+}
+
+export type IntercomDing = {
+  userId: number;
+  ringAccountId: number;
+  intercomId: string;
+  intercomName: string;
+};
+
+const dingWatchedApis = new WeakSet<RingApi>();
+let dingHandler: (ding: IntercomDing) => void = () => {};
+
+export function onIntercomDing(handler: (ding: IntercomDing) => void): void {
+  dingHandler = handler;
+}
+
+/**
+ * Report rings from the account's intercoms to the `onIntercomDing` handler.
+ * Does nothing if the account's current client is already being watched.
+ */
+export async function watchIntercomDings(
+  userId: number,
+  ringAccountId: number
+): Promise<void> {
+  const api = await getRingApiForAccount(userId, ringAccountId);
+  // Loading the locations also connects the client's push receiver.
+  const locations = await api.getLocations();
+  if (dingWatchedApis.has(api)) return;
+  dingWatchedApis.add(api);
+  const intercoms = locations.flatMap((location) => location.intercoms);
+  for (const intercom of intercoms) {
+    intercom.onDing.subscribe(() => {
+      dingHandler({
+        userId,
+        ringAccountId,
+        intercomId: String(intercom.id),
+        intercomName: intercom.name || `Intercom ${intercom.id}`
+      });
+    });
+  }
+  logger.info(
+    `Listening for rings from ${intercoms.length} intercom(s) on Ring account ${ringAccountId}`
+  );
 }
 
 export async function getRingSummaryForUser(

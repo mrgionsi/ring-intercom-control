@@ -8,6 +8,7 @@ import { isTruthy, loadTlsOptions } from './tls.mjs';
 const port = Number(process.env.PORT || 5173);
 const distDir = normalize(join(process.cwd(), 'dist'));
 const indexFilePath = normalize(join(distDir, 'index.html'));
+const serviceWorkerPath = normalize(join(distDir, 'sw.js'));
 const assetsDir = normalize(join(distDir, 'assets'));
 const backendUrl = (process.env.BACKEND_URL || '').replace(/\/+$/, '');
 const proxyTimeoutMs = Number(process.env.PROXY_TIMEOUT_MS || 15000);
@@ -43,6 +44,7 @@ const contentTypes = {
   '.gif': 'image/gif',
   '.ico': 'image/x-icon',
   '.webp': 'image/webp',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.map': 'application/json; charset=utf-8'
 };
 
@@ -180,7 +182,7 @@ async function handleStatic(req, res) {
     const ext = extname(targetPath).toLowerCase();
     const contentType = contentTypes[ext] || 'application/octet-stream';
     const headers = { 'content-type': contentType };
-    if (normalize(targetPath) === indexFilePath) {
+    if ([indexFilePath, serviceWorkerPath].includes(normalize(targetPath))) {
       headers['cache-control'] = 'no-cache';
     } else if (normalize(targetPath).startsWith(assetsDir)) {
       headers['cache-control'] = 'public, max-age=31536000, immutable';

@@ -281,5 +281,20 @@
     "unsaved_confirm": "Es gibt ungespeicherte Änderungen. Sprache wechseln und sie verwerfen?",
     "upload_failed": "Bild-Upload fehlgeschlagen.",
     "load_failed": "Anleitung konnte nicht geladen werden."
+  },
+  "notifications": {
+    "title": "Klingelbenachrichtigungen",
+    "desc": "Erhalte auf diesem Gerät eine Benachrichtigung, wenn jemand an einer deiner Gegensprechanlagen klingelt, auch wenn diese Seite geschlossen ist.",
+    "on": "In diesem Browser aktiviert",
+    "off": "In diesem Browser deaktiviert",
+    "enable": "Aktivieren",
+    "disable": "Deaktivieren",
+    "test": "Test senden",
+    "test_sent": "Testbenachrichtigung gesendet.",
+    "test_failed": "Die Testbenachrichtigung konnte nicht gesendet werden. Deaktiviere die Benachrichtigungen und aktiviere sie erneut.",
+    "insecure": "Benachrichtigungen benötigen HTTPS mit einem Zertifikat, dem dieser Browser vertraut. Öffne die App über https://, um sie zu aktivieren.",
+    "unsupported": "Dieser Browser unterstützt keine Benachrichtigungen. Füge die App auf iPhone und iPad zuerst zum Home-Bildschirm hinzu und öffne sie von dort.",
+    "blocked": "Benachrichtigungen sind für diese Website blockiert. Erlaube sie in den Browsereinstellungen und lade die Seite neu.",
+    "unreachable": "Der Browser konnte seinen Push-Dienst nicht erreichen. Prüfe, ob das Netzwerk ihn blockiert, und versuche es erneut."
   }
 }

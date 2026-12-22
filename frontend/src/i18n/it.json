@@ -281,5 +281,20 @@
     "unsaved_confirm": "Ci sono modifiche non salvate. Cambiare lingua e perderle?",
     "upload_failed": "Caricamento immagine non riuscito.",
     "load_failed": "Impossibile caricare le istruzioni."
+  },
+  "notifications": {
+    "title": "Notifiche del citofono",
+    "desc": "Ricevi una notifica su questo dispositivo quando qualcuno suona a uno dei tuoi citofoni, anche con questa pagina chiusa.",
+    "on": "Attive in questo browser",
+    "off": "Disattivate in questo browser",
+    "enable": "Attiva",
+    "disable": "Disattiva",
+    "test": "Invia una prova",
+    "test_sent": "Notifica di prova inviata.",
+    "test_failed": "Impossibile inviare la notifica di prova. Disattiva e riattiva le notifiche.",
+    "insecure": "Le notifiche richiedono HTTPS con un certificato considerato attendibile da questo browser. Apri l'app con https:// per attivarle.",
+    "unsupported": "Questo browser non supporta le notifiche. Su iPhone e iPad aggiungi prima l'app alla schermata Home e aprila da lì.",
+    "blocked": "Le notifiche sono bloccate per questo sito. Consentile nelle impostazioni del browser e ricarica la pagina.",
+    "unreachable": "Il browser non riesce a raggiungere il suo servizio di notifiche push. Verifica che la rete non lo blocchi e riprova."
   }
 }

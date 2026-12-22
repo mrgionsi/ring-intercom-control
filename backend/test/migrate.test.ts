@@ -66,6 +66,7 @@ async function seedFullSqlite(file: string) {
   await db.recordLoginAudit({ username: 'mig', success: false, ip: '::1', userAgent: 'ua' });
   await db.createGuestLinkTemplate({ userId: user.id, name: 'Day', durationHours: 24, maxUses: 1 });
   await db.recordDeviceHealthSample({ userId: user.id, intercomId: 'ic', batteryPercent: 90, rssi: -40, otaStatus: 'ok' });
+  await db.savePushSubscription({ userId: user.id, endpoint: 'https://fcm.googleapis.com/x', p256dh: 'p', auth: 'a', language: 'it' });
   await db.closeDb();
   return { user, second, account, link };
 }
@@ -90,7 +91,7 @@ describe('migration input checks (no Postgres needed)', () => {
     expect(order.indexOf('users')).toBeLessThan(order.indexOf('ring_accounts'));
     expect(order.indexOf('ring_accounts')).toBeLessThan(order.indexOf('guest_links'));
     expect(order.indexOf('guest_links')).toBeLessThan(order.indexOf('unlock_events'));
-    expect(order).toHaveLength(10);
+    expect(order).toHaveLength(11);
   });
 });
 
@@ -122,9 +123,10 @@ describe.skipIf(!hasPg)('SQLite to Postgres migration', () => {
       login_attempts: 1,
       login_audit: 1,
       guest_link_templates: 1,
-      device_health_history: 1
+      device_health_history: 1,
+      push_subscriptions: 1
     });
-    expect(progress).toHaveLength(10);
+    expect(progress).toHaveLength(11);
     // The source file is not modified.
     expect(sha(source)).toBe(before);
 
@@ -365,7 +367,7 @@ describe.skipIf(!hasPg)('SQLite to Postgres migration', () => {
       expect(stdout).not.toContain(`:${password}@`);
       expect(stdout).toContain(`//${decodeURIComponent(withPassword.username)}:***@`);
       expect(stdout).toMatch(/users: 2 rows/);
-      expect(stdout).toMatch(/Done: 12 rows copied/);
+      expect(stdout).toMatch(/Done: 13 rows copied/);
       expect((await rowCounts(target)).users).toBe(2);
     });
 

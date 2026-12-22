@@ -1,0 +1,11 @@
+{
+  "name": "Ring Intercom Control",
+  "short_name": "Intercom",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f6f6f",
+  "icons": [
+    { "src": "/ring_intercom_logo.png", "sizes": "1024x1024", "type": "image/png" }
+  ]
+}
